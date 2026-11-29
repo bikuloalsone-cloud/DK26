@@ -114,6 +114,11 @@ class GameActivity : Activity(), GameCommandListener {
                 updateScore("BUT !")
             }
         }
+        renderer.onRestart = { message ->
+            handler.post {
+                if (!isFinishing && !resultRecorded) updateScore(message)
+            }
+        }
         gameView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(2)
             setEGLConfigChooser(8, 8, 8, 8, 16, 0)
