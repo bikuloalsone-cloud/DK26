@@ -153,6 +153,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var blueSeatVertexCount = 0
     private var redSeatBuffer = 0
     private var redSeatVertexCount = 0
+    private var floodlightBuffer = 0
+    private var floodlightVertexCount = 0
     private var ballBuffer = 0
     private var ballVertexCount = 0
     private var ballPanelBuffer = 0
@@ -226,6 +228,13 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val vertices: FloatArrayBuilder
     )
 
+    private data class StadiumGeometry(
+        val structure: FloatArray,
+        val blueSeats: FloatArray,
+        val redSeats: FloatArray,
+        val floodlights: FloatArray
+    )
+
     private data class BonePartTransform(
         val bindPosition: BonePosition,
         val animatedBone: AnimatedBone
@@ -287,6 +296,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val stadiumColor = floatArrayOf(0.12f, 0.15f, 0.18f, 1f)
     private val blueSeatColor = floatArrayOf(0.035f, 0.18f, 0.55f, 1f)
     private val redSeatColor = floatArrayOf(0.62f, 0.055f, 0.045f, 1f)
+    private val floodlightColor = floatArrayOf(0.98f, 0.91f, 0.68f, 1f)
 
     private val vertexShader = """
         attribute vec3 aPosition;
@@ -611,12 +621,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         linesBuffer = uploadStaticGeometry(lines)
 
         val stadium = buildStadium()
-        stadiumBuffer = uploadStaticGeometry(stadium.first)
-        stadiumVertexCount = stadium.first.size / 3
-        blueSeatBuffer = uploadStaticGeometry(stadium.second)
-        blueSeatVertexCount = stadium.second.size / 3
-        redSeatBuffer = uploadStaticGeometry(stadium.third)
-        redSeatVertexCount = stadium.third.size / 3
+        stadiumBuffer = uploadStaticGeometry(stadium.structure)
+        stadiumVertexCount = stadium.structure.size / 3
+        blueSeatBuffer = uploadStaticGeometry(stadium.blueSeats)
+        blueSeatVertexCount = stadium.blueSeats.size / 3
+        redSeatBuffer = uploadStaticGeometry(stadium.redSeats)
+        redSeatVertexCount = stadium.redSeats.size / 3
+        floodlightBuffer = uploadStaticGeometry(stadium.floodlights)
+        floodlightVertexCount = stadium.floodlights.size / 3
 
         buildPlayers()
 
@@ -727,6 +739,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             redSeatVertexCount,
             GLES20.GL_TRIANGLES,
             redSeatColor
+        )
+        drawStaticBuffer(
+            floodlightBuffer,
+            floodlightVertexCount,
+            GLES20.GL_TRIANGLES,
+            floodlightColor
         )
 
         // Ombres transparentes pour ancrer les joueurs et le ballon dans le terrain.
@@ -2556,10 +2574,11 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
      * Petit stade procédural : tribunes en gradins et blocs de sièges.
      * Géométrie statique générée une seule fois au démarrage OpenGL.
      */
-    private fun buildStadium(): Triple<FloatArray, FloatArray, FloatArray> {
+    private fun buildStadium(): StadiumGeometry {
         val structure = FloatArrayBuilder()
         val blueSeats = FloatArrayBuilder()
         val redSeats = FloatArrayBuilder()
+        val floodlights = FloatArrayBuilder()
 
         // Gradins latéraux.
         for (row in 0 until 6) {
@@ -2627,7 +2646,22 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         addBox(structure, -47.5f, 6.65f, -62f, -46.5f, 7.25f, 62f)
         addBox(structure, 46.5f, 6.65f, -62f, 47.5f, 7.25f, 62f)
 
-        return Triple(structure.toArray(), blueSeats.toArray(), redSeats.toArray())
+        // Barres lumineuses fixées sous le toit, tournées vers la pelouse.
+        for (z in listOf(-50f, -30f, -10f, 10f, 30f, 50f)) {
+            addBox(floodlights, -43.8f, 7.12f, z - 0.72f, -41.0f, 7.22f, z + 0.72f)
+            addBox(floodlights, 41.0f, 7.12f, z - 0.72f, 43.8f, 7.22f, z + 0.72f)
+        }
+        for (x in listOf(-28f, -14f, 0f, 14f, 28f)) {
+            addBox(floodlights, x - 0.72f, 7.12f, -59.0f, x + 0.72f, 7.22f, -56.8f)
+            addBox(floodlights, x - 0.72f, 7.12f, 56.8f, x + 0.72f, 7.22f, 59.0f)
+        }
+
+        return StadiumGeometry(
+            structure = structure.toArray(),
+            blueSeats = blueSeats.toArray(),
+            redSeats = redSeats.toArray(),
+            floodlights = floodlights.toArray()
+        )
     }
 
     /** Ajoute un parallélépipède fermé, composé de 12 triangles. */
