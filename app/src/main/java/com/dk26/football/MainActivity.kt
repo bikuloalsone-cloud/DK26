@@ -702,7 +702,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         redPlayers.forEach { entry ->
             val player = entry.matchPlayer
             val home = playerHomePositions[player.player.id] ?: (player.x to player.z)
-            if (entry === nearestRed) {
+            if (player.player.position == PlayerPosition.GOALKEEPER) {
+                // Le gardien suit la trajectoire latérale sans abandonner sa ligne.
+                val keeperX = (ball.x * 0.72f).coerceIn(-3.1f, 3.1f)
+                val keeperZ = (home.second - 3.6f).coerceAtLeast(40f)
+                moveCpu(entry, keeperX, keeperZ, 4.8f)
+            } else if (entry === nearestRed) {
                 moveCpu(entry, ball.x, ball.z + 0.8f, 5.4f)
             } else {
                 val forwardRun = if (player.player.position == PlayerPosition.STRIKER ||
@@ -715,16 +720,23 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             }
         }
 
-        // Les coéquipiers bleus se démarquent autour du ballon sans quitter leur zone.
+        // Les coéquipiers bleus se démarquent et leur gardien protège sa ligne.
         blueSupport.forEachIndexed { index, entry ->
-            val home = playerHomePositions[entry.matchPlayer.player.id]
-                ?: (entry.matchPlayer.x to entry.matchPlayer.z)
-            val lane = if (index % 2 == 0) -1f else 1f
-            val targetX = (home.first * 0.72f + ball.x * 0.28f + lane * 2.2f)
-                .coerceIn(-29f, 29f)
-            val targetZ = (home.second * 0.78f + (ball.z + 5f) * 0.22f)
-                .coerceIn(-46f, 46f)
-            moveCpu(entry, targetX, targetZ, 3.5f)
+            val player = entry.matchPlayer
+            val home = playerHomePositions[player.player.id]
+                ?: (player.x to player.z)
+            if (player.player.position == PlayerPosition.GOALKEEPER) {
+                val keeperX = (ball.x * 0.72f).coerceIn(-3.1f, 3.1f)
+                val keeperZ = (home.second + 3.6f).coerceAtMost(-40f)
+                moveCpu(entry, keeperX, keeperZ, 4.8f)
+            } else {
+                val lane = if (index % 2 == 0) -1f else 1f
+                val targetX = (home.first * 0.72f + ball.x * 0.28f + lane * 2.2f)
+                    .coerceIn(-29f, 29f)
+                val targetZ = (home.second * 0.78f + (ball.z + 5f) * 0.22f)
+                    .coerceIn(-46f, 46f)
+                moveCpu(entry, targetX, targetZ, 3.5f)
+            }
         }
 
         // L'adversaire tente une frappe lorsqu'il récupère le ballon près du but.
