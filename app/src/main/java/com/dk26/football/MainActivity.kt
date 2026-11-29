@@ -194,6 +194,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val goalkeeperDiveSeconds = HashMap<String, Float>()
     private val goalkeeperDiveDirections = HashMap<String, Float>()
     private val staminaByPlayerId = HashMap<String, Float>()
+    private val facingYawByPlayerId = HashMap<String, Float>()
     private var developmentBonuses: Map<String, Map<SkillAction, Int>> = emptyMap()
 
     private var pitchLightCount = 0
@@ -781,6 +782,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         goalkeeperDiveSeconds.clear()
         goalkeeperDiveDirections.clear()
         staminaByPlayerId.clear()
+        facingYawByPlayerId.clear()
 
         controlledPlayer = null
         controlledCollider = null
@@ -1379,6 +1381,21 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             if (animatedBones.isEmpty()) continue
 
             val redTeam = matchPlayer.team == TeamSide.RED
+            val defaultYaw = if (redTeam) Math.PI.toFloat() else 0f
+            val playerVelocity = colliderByPlayerId[matchPlayer.player.id]?.velocity ?: BallVector3.ZERO
+            val targetYaw = if (playerVelocity.length() > 0.45f) {
+                kotlin.math.atan2(playerVelocity.x, playerVelocity.z)
+            } else defaultYaw
+            val previousYaw = facingYawByPlayerId[matchPlayer.player.id] ?: defaultYaw
+            val yawDifference = kotlin.math.atan2(
+                sin(targetYaw - previousYaw),
+                cos(targetYaw - previousYaw)
+            )
+            val yawBlend = (deltaSeconds * 9f).coerceIn(0f, 1f)
+            val playerYaw = previousYaw + yawDifference * yawBlend
+            facingYawByPlayerId[matchPlayer.player.id] = playerYaw
+            val facingCos = cos(playerYaw)
+            val facingSin = sin(playerYaw)
 
             for (part in animatedPlayer.parts) {
 
@@ -1428,17 +1445,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                         transformed[2] = originalZ
                     }
 
-                    val worldX = if (redTeam) {
-                        matchPlayer.x - transformed[0]
-                    } else {
-                        matchPlayer.x + transformed[0]
-                    }
-
-                    val worldZ = if (redTeam) {
-                        matchPlayer.z - transformed[2]
-                    } else {
-                        matchPlayer.z + transformed[2]
-                    }
+                    // Rotation complète autour de l'axe vertical :
+                    // le joueur regarde réellement dans le sens de sa course.
+                    val worldX = matchPlayer.x +
+                        facingCos * transformed[0] +
+                        facingSin * transformed[2]
+                    val worldZ = matchPlayer.z -
+                        facingSin * transformed[0] +
+                        facingCos * transformed[2]
 
                     batch.vertices.add(
                         worldX,
