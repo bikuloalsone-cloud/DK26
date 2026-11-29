@@ -995,9 +995,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             else -> 1f
         }
         val speedRating = (0.88f + profile.speed / 650f).coerceIn(0.94f, 1.06f) * fatigueMultiplier
-        val trainedSpeedEffect = controlledSkillEffect(SkillAction.SPEED_BURST)
+        val speedTrainingBonus = developmentBonuses[player.player.id]
+            ?.get(SkillAction.SPEED_BURST) ?: 0
         val speedStyle = if (sprintIntent && staminaRatio > 0.12f) {
-            ((trainedSpeedEffect?.speedMultiplier ?: 1.50f) / 1.50f).coerceIn(0.88f, 1.15f)
+            PlayerSkills.getSprintMultiplier(profile, speedTrainingBonus)
         } else 1f
 
         val maxSpeed = 7.2f * movementMultiplier * speedRating * speedStyle
@@ -1144,7 +1145,15 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val dz = it.matchPlayer.z - ball.z
                 dx * dx + dz * dz
             }
-        val nearestRed = redPlayers.minByOrNull {
+        val redCarrier = ballOwner?.takeIf {
+            it.team == TeamSide.RED &&
+                it.player.position != PlayerPosition.GOALKEEPER
+        }
+        // Le porteur rouge reste la référence offensive, même si un coéquipier
+        // traverse brièvement sa trajectoire ou se trouve plus près du ballon.
+        val nearestRed = redCarrier?.let { carrier ->
+            redPlayers.firstOrNull { it.matchPlayer === carrier }
+        } ?: redPlayers.minByOrNull {
             val dx = it.matchPlayer.x - ball.x
             val dz = it.matchPlayer.z - ball.z
             dx * dx + dz * dz
