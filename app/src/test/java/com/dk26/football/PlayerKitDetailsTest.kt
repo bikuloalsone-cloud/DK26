@@ -55,6 +55,7 @@ class PlayerKitDetailsTest {
         )
 
         assertTrue(parts.any { it.name == "JerseyNumber" && it.vertices.isNotEmpty() })
+        assertTrue(parts.any { it.name == "JerseyBackNumber" && it.vertices.isNotEmpty() })
         assertTrue(parts.any { it.name == "JerseyBadge" })
         assertTrue(parts.any { it.name == "JerseyTrim" })
         assertTrue(parts.flatMap { it.vertices.asIterable() }.all { it.isFinite() })
