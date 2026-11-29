@@ -76,7 +76,9 @@ data class BallPlayerCollider(
     val playerId: String = "",
     val isGoalkeeper: Boolean = false,
     val goalkeeperHandling: Int = 60,
-    val goalkeeperReflexes: Int = 60
+    val goalkeeperReflexes: Int = 60,
+    /** Demi-hauteur de l'axe vertical utilisé pour les collisions corporelles. */
+    val halfHeight: Float = 0f
 )
 
 /**
@@ -430,7 +432,15 @@ class BallPhysics(
         players: List<BallPlayerCollider>
     ) {
         for (player in players) {
-            val difference = position - player.position
+            // Le joueur de champ est un capsule vertical : pied, torse et tête
+            // peuvent dévier le ballon, contrairement à une sphère centrée à la taille.
+            val halfHeight = player.halfHeight.coerceAtLeast(0f)
+            val closestAxisY = position.y.coerceIn(
+                player.position.y - halfHeight,
+                player.position.y + halfHeight
+            )
+            val closestPoint = player.position.copy(y = closestAxisY)
+            val difference = position - closestPoint
 
             val minimumDistance = safeRadius +
                 player.radius.coerceAtLeast(0.05f)
@@ -443,7 +453,7 @@ class BallPhysics(
 
             val normal = difference.normalized()
 
-            position = player.position +
+            position = closestPoint +
                 normal * minimumDistance
 
             val relativeVelocity = velocity - player.velocity
