@@ -9,7 +9,12 @@ data class PlayerGeometryPart(
     val name: String,
     val vertices: FloatArray,
     val color: FloatArray
-)
+) {
+    // Clé calculée à la création, pas à chaque image du match.
+    val batchKey: String = color.joinToString("|") {
+        java.lang.Float.floatToIntBits(it).toString()
+    }
+}
 
 data class GeneratedPlayerModel(
     val playerId: String,
