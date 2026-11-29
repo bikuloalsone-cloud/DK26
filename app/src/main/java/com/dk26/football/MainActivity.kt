@@ -2344,7 +2344,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 lastBallTouchTeam = thrower.team
                 offsideExemptRestartTeam = thrower.team
                 ballOwner = null
-                ballPhysics.kick(direction, 0.42f, 0.42f)
+
+                // Long Throw augmente réellement la distance, pondérée par la force.
+                val throwProfile = PlayerSkills.createProfile(thrower.player)
+                val throwEffect = PlayerSkills.getEffect(throwProfile, SkillAction.LONG_THROW)
+                val baseThrowPower = 0.28f + thrower.player.attributes.strength.coerceIn(1, 99) / 300f
+                val throwPower = (baseThrowPower * throwEffect.powerMultiplier).coerceIn(0.40f, 0.88f)
+                val throwLift = if (PlayStyle.LONG_THROW in throwProfile.playStyles) 0.34f else 0.42f
+                ballPhysics.kick(direction, throwPower, throwLift)
                 thrower.model.setAction(PlayerAction.THROW_IN)
                 scriptedPlayerActions[thrower.player.id] = PlayerAction.THROW_IN to 0.78f
                 pendingThrowInPlayer = null
