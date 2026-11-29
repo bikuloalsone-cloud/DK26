@@ -947,6 +947,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     // -------------------------------------------------
 
     private fun updateControlledPlayer(deltaSeconds: Float) {
+        val scriptedAction = controlledPlayer?.player?.id?.let { scriptedPlayerActions[it] }
+        if (scriptedAction != null) {
+            controlledPlayer?.model?.setAction(scriptedAction.first)
+            controlledCollider?.velocity = BallVector3.ZERO
+            controlledVelocityX = 0f
+            controlledVelocityZ = 0f
+            return
+        }
         if (goalCelebrationRemaining > 0f) {
             controlledCollider?.velocity = BallVector3.ZERO
             controlledVelocityX = 0f
@@ -1199,6 +1207,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         fun moveCpu(entry: AnimatedPlayer, targetX: Float, targetZ: Float, speedLimit: Float) {
             val player = entry.matchPlayer
             val collider = colliderByPlayerId[player.player.id]
+            val scripted = scriptedPlayerActions[player.player.id]
+            if (scripted != null) {
+                player.model.setAction(scripted.first)
+                if (collider != null) collider.velocity = BallVector3.ZERO
+                return
+            }
             if ((stunnedCpuSeconds[player.player.id] ?: 0f) > 0f) {
                 entry.matchPlayer.model.setAction(PlayerAction.TURN)
                 if (collider != null) collider.velocity = BallVector3.ZERO
@@ -2497,10 +2511,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val dx = nearest.matchPlayer.x - ball.x
                 val dz = nearest.matchPlayer.z - ball.z
                 if (dx * dx + dz * dz < 1.75f) {
-                    if (
-                        offsideExemptRestartTeam != null &&
-                        nearest.matchPlayer.team != offsideExemptRestartTeam
-                    ) {
+                    // L'exception s'arrête dès qu'un joueur a contrôlé la remise en jeu.
+                    if (offsideExemptRestartTeam != null) {
                         offsideExemptRestartTeam = null
                     }
                     val markedOffside = nearest.matchPlayer.player.id in offsidePlayersAtPass &&
