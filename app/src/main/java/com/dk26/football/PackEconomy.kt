@@ -19,6 +19,13 @@ class PackEconomy(context: Context) {
     private fun readLong(key: String, fallback: Long): Long = runCatching { prefs.getLong(key, fallback) }
         .getOrElse { runCatching { prefs.getInt(key, fallback.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()).toLong() }.getOrDefault(fallback) }
 
+    @Synchronized fun spendGems(amount: Long): Boolean {
+        if (amount <= 0L) return false
+        val current = gems()
+        if (current < amount) return false
+        return prefs.edit().putLong(KEY_GEMS, current - amount).commit()
+    }
+
     @Synchronized fun buy(pack: Pack, random: Random = Random.Default): PackResult? {
         val wallet=gems(); val offers=DK26MarketCatalog.allOffers
         if (wallet < PACK_COST || offers.isEmpty()) return null
