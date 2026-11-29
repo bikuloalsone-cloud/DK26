@@ -65,6 +65,32 @@ class BallPhysicsTest {
     }
 
     @Test
+    fun playerCollisionReportsTheLastTouchPlayerId() {
+        val physics = BallPhysics()
+        physics.reset(BallVector3(0f, 0.11f, 0f))
+        physics.kick(BallVector3(0f, 0f, 1f), power = 0.45f, lift = 0f)
+        val player = BallPlayerCollider(
+            position = BallVector3(0f, 0.42f, 0.40f),
+            radius = 0.43f,
+            playerId = "defender-12"
+        )
+
+        val events = physics.update(
+            deltaSeconds = 0.10f,
+            players = listOf(player),
+            goals = goalFrames()
+        )
+
+        assertTrue(
+            "Le contact doit identifier le joueur responsable de la déviation",
+            events.any {
+                it.type == BallEventType.PLAYER_COLLISION &&
+                    it.playerId == "defender-12"
+            }
+        )
+    }
+
+    @Test
     fun shotOutsidePostsIsNotAGoal() {
         val physics = BallPhysics()
         physics.reset(BallVector3(4.2f, 1.0f, 52.35f))
