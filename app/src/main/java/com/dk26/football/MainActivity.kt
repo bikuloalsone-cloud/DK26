@@ -1544,7 +1544,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     fun shootBall(horizontalAim: Float, power: Float, action: SkillAction = SkillAction.FINESSE_SHOT) {
         ballOwner = null
-        playControlledAction(PlayerAction.SHOOT, 0.85f)
+        val animation = when (action) {
+            SkillAction.POWER_SHOT -> PlayerAction.POWER_SHOT
+            SkillAction.FINESSE_SHOT -> PlayerAction.FINESSE_SHOT
+            SkillAction.AERIAL_DUEL -> PlayerAction.VOLLEY
+            else -> PlayerAction.SHOOT
+        }
+        val duration = when (animation) {
+            PlayerAction.POWER_SHOT -> 0.96f
+            PlayerAction.FINESSE_SHOT -> 0.78f
+            PlayerAction.VOLLEY -> 0.72f
+            else -> 0.85f
+        }
+        playControlledAction(animation, duration)
         val accuracyAim = applyControlledAccuracy(horizontalAim, action)
         val direction = createBallDirection(accuracyAim)
         ballPhysics.shoot(
@@ -1584,7 +1596,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     fun passBall(horizontalAim: Float, power: Float = 0.35f) {
         ballOwner = null
-        playControlledAction(PlayerAction.FIRST_TOUCH, 0.38f)
+        playControlledAction(PlayerAction.PASS, 0.52f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.QUICK_CONTROL)
         val direction = createTeammatePassDirection(aim, 0.035f)
         ballPhysics.pass(direction, applyControlledPower(SkillAction.QUICK_CONTROL, power).coerceIn(0.15f, 0.65f))
@@ -1592,7 +1604,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     fun throughPassBall(horizontalAim: Float, power: Float = 0.55f) {
         ballOwner = null
-        playControlledAction(PlayerAction.FIRST_TOUCH, 0.38f)
+        playControlledAction(PlayerAction.PASS, 0.52f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.THROUGH_PASS)
         val direction = createTeammatePassDirection(aim, 0.18f)
         ballPhysics.throughPass(direction, applyControlledPower(SkillAction.THROUGH_PASS, power).coerceIn(0.30f, 0.80f))
@@ -1600,7 +1612,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     fun longPassBall(horizontalAim: Float, power: Float = 0.72f) {
         ballOwner = null
-        playControlledAction(PlayerAction.SHOOT, 0.62f)
+        playControlledAction(PlayerAction.LONG_PASS, 0.74f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.LONG_PASS)
         val direction = createTeammatePassDirection(aim, 0.08f)
         ballPhysics.kick(
@@ -1612,7 +1624,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     fun crossBall(side: Float, power: Float = 0.68f) {
         ballOwner = null
-        playControlledAction(PlayerAction.SHOOT, 0.62f)
+        playControlledAction(PlayerAction.CROSS, 0.82f)
         val aim = applyControlledAccuracy(side, SkillAction.LONG_PASS)
         val carrier = controlledPlayer
         val ball = ballPhysics.position
@@ -1639,7 +1651,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     fun placedShotBall(horizontalAim: Float, power: Float = 0.62f) {
         ballOwner = null
-        playControlledAction(PlayerAction.SHOOT, 0.85f)
+        playControlledAction(PlayerAction.FINESSE_SHOT, 0.78f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.FINESSE_SHOT)
         val direction = createBallDirection(aim)
         val profile = controlledPlayer?.player?.let { PlayerSkills.createProfile(it) }
