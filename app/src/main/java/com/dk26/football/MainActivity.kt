@@ -574,7 +574,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         controlledVelocityX = (controlledVelocityX + offsetX * 0.35f).coerceIn(-5.5f, 5.5f)
         controlledVelocityZ = (controlledVelocityZ + offsetZ * 0.35f).coerceIn(-5.5f, 5.5f)
         controlledCollider?.apply {
-            position = BallVector3(controlled.x, 0.42f, controlled.z)
+            position = BallVector3(controlled.x, colliderCenterHeight(controlled), controlled.z)
             velocity = BallVector3(controlledVelocityX, 0f, controlledVelocityZ)
         }
 
@@ -887,6 +887,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0)
     }
 
+    /** Hauteur du centre des collisions selon le gabarit du joueur. */
+    private fun colliderCenterHeight(player: MatchPlayer): Float =
+        if (player.player.position == PlayerPosition.GOALKEEPER) 0.42f else 0.78f
+
     // -------------------------------------------------
     // CREATION DES JOUEURS
     // -------------------------------------------------
@@ -949,14 +953,15 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val collider = BallPlayerCollider(
                     position = BallVector3(
                         matchPlayer.x,
-                        0.42f,
+                        colliderCenterHeight(matchPlayer),
                         matchPlayer.z
                     ),
-                    radius = if (isGoalkeeper) 0.72f else 0.43f,
+                    radius = if (isGoalkeeper) 0.72f else 0.32f,
                     playerId = matchPlayer.player.id,
                     isGoalkeeper = isGoalkeeper,
                     goalkeeperHandling = keeperAttributes?.handling ?: 60,
-                    goalkeeperReflexes = keeperAttributes?.reflexes ?: 60
+                    goalkeeperReflexes = keeperAttributes?.reflexes ?: 60,
+                    halfHeight = if (isGoalkeeper) 0f else 0.48f
                 )
 
                 playerColliders.add(collider)
@@ -1130,7 +1135,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         // La vitesse réelle alimente les collisions et la conduite de balle.
         collider.velocity = BallVector3(controlledVelocityX, 0f, controlledVelocityZ)
-        collider.position = BallVector3(player.x, 0.42f, player.z)
+        collider.position = BallVector3(player.x, colliderCenterHeight(player), player.z)
     }
 
     // -------------------------------------------------
@@ -1342,7 +1347,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 // En plongeon, le centre de collision monte pour intercepter aussi les tirs aériens.
                 val colliderHeight = if (
                     player.player.position == PlayerPosition.GOALKEEPER && diving
-                ) 0.96f else 0.42f
+                ) 0.96f else colliderCenterHeight(player)
                 collider.position = BallVector3(player.x, colliderHeight, player.z)
                 collider.velocity = BallVector3(
                     (player.x - oldX) / dt.coerceAtLeast(0.0001f),
@@ -1552,8 +1557,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 second.x = (second.x - nx * overlap * secondShare).coerceIn(-32f, 32f)
                 second.z = (second.z - nz * overlap * secondShare).coerceIn(-50f, 50f)
 
-                colliderByPlayerId[first.player.id]?.position = BallVector3(first.x, 0.42f, first.z)
-                colliderByPlayerId[second.player.id]?.position = BallVector3(second.x, 0.42f, second.z)
+                colliderByPlayerId[first.player.id]?.position = BallVector3(first.x, colliderCenterHeight(first), first.z)
+                colliderByPlayerId[second.player.id]?.position = BallVector3(second.x, colliderCenterHeight(second), second.z)
                 if (first === controlledPlayer) {
                     controlledVelocityX *= 0.72f
                     controlledVelocityZ *= 0.72f
@@ -2105,7 +2110,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         restartPlayer.x = ball.x.coerceIn(-30f, 30f)
         restartPlayer.z = (ball.z - attackDirection * 0.58f).coerceIn(-49f, 49f)
         colliderByPlayerId[restartPlayer.player.id]?.apply {
-            position = BallVector3(restartPlayer.x, 0.42f, restartPlayer.z)
+            position = BallVector3(restartPlayer.x, colliderCenterHeight(restartPlayer), restartPlayer.z)
             velocity = BallVector3.ZERO
         }
 
@@ -2531,7 +2536,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             player.x = home.first
             player.z = home.second
             val collider = colliderByPlayerId[player.player.id]
-            collider?.position = BallVector3(player.x, 0.42f, player.z)
+            collider?.position = BallVector3(player.x, colliderCenterHeight(player), player.z)
             collider?.velocity = BallVector3.ZERO
             player.model.setAction(PlayerAction.IDLE)
         }
@@ -2561,7 +2566,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         kickoffPlayer.x = 0f
         kickoffPlayer.z = if (kickoffSide == TeamSide.BLUE) -0.62f else 0.62f
         colliderByPlayerId[kickoffPlayer.player.id]?.position =
-            BallVector3(kickoffPlayer.x, 0.42f, kickoffPlayer.z)
+            BallVector3(kickoffPlayer.x, colliderCenterHeight(kickoffPlayer), kickoffPlayer.z)
         ballPhysics.reset(BallVector3(0f, ballPhysics.config.radius, 0f))
         ballOwner = kickoffPlayer
         goalkeeperPossessionSeconds = 0f
