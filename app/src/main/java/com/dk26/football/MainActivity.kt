@@ -176,6 +176,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var skillMoveBallOffsetX = 0f
     private var skillMoveBallOffsetZ = 0f
     private var ballOwner: MatchPlayer? = null
+    private var cameraX = 0f
+    private var cameraZ = 0f
+    private var cameraInitialized = false
     private val stunnedCpuSeconds = HashMap<String, Float>()
 
     private var pitchLightCount = 0
@@ -523,22 +526,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val aspect = safeWidth.toFloat() / safeHeight.toFloat()
 
         Matrix.perspectiveM(
-            projection, 0, 48f, aspect, 1f, 250f
+            projection, 0, 48f, aspect, 0.5f, 220f
         )
-
-        Matrix.setLookAtM(
-            view,
-            0,
-            0f, 66f, 112f,
-            0f, 0f, 0f,
-            0f, 1f, 0f
-        )
-
-        Matrix.multiplyMM(
-            viewProjection, 0,
-            projection, 0,
-            view, 0
-        )
+        cameraInitialized = false
+        updateCamera(0.016f)
     }
 
     // -------------------------------------------------
@@ -568,6 +559,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         updateAnimatedPlayers(deltaSeconds)
         updateBall(deltaSeconds)
+        updateCamera(deltaSeconds)
 
         GLES20.glUseProgram(program)
 
@@ -626,6 +618,30 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         drawBall()
 
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+    }
+
+    /** Caméra rapprochée qui suit le joueur actif comme dans un jeu de football mobile. */
+    private fun updateCamera(deltaSeconds: Float) {
+        val player = controlledPlayer
+        val targetX = player?.x ?: 0f
+        val targetZ = player?.z ?: 0f
+        if (!cameraInitialized) {
+            cameraX = targetX
+            cameraZ = targetZ
+            cameraInitialized = true
+        } else {
+            val follow = (deltaSeconds * 4.8f).coerceIn(0f, 1f)
+            cameraX += (targetX - cameraX) * follow
+            cameraZ += (targetZ - cameraZ) * follow
+        }
+
+        Matrix.setLookAtM(
+            view, 0,
+            cameraX * 0.92f, 22f, cameraZ + 26f,
+            cameraX, 0.20f, cameraZ - 10f,
+            0f, 1f, 0f
+        )
+        Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0)
     }
 
     // -------------------------------------------------
@@ -1390,7 +1406,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun powerShotBall(horizontalAim: Float, power: Float = 1f) {
-        shootBall(horizontalAim, applyControlledPower(SkillAction.POWER_SHOT, power).coerceIn(0.70f, 1f), SkillAction.POWER_SHOT)
+        shootBall(horizontalAim, power.coerceIn(0.70f, 1f), SkillAction.POWER_SHOT)
     }
 
     private fun createBallDirection(horizontalAim: Float): BallVector3 {
