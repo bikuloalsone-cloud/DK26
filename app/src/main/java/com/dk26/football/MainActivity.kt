@@ -1212,6 +1212,17 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
                 colliderByPlayerId[first.player.id]?.position = BallVector3(first.x, 0.42f, first.z)
                 colliderByPlayerId[second.player.id]?.position = BallVector3(second.x, 0.42f, second.z)
+                if (first === controlledPlayer) {
+                    controlledVelocityX *= 0.72f
+                    controlledVelocityZ *= 0.72f
+                    colliderByPlayerId[first.player.id]?.velocity =
+                        BallVector3(controlledVelocityX, 0f, controlledVelocityZ)
+                } else if (second === controlledPlayer) {
+                    controlledVelocityX *= 0.72f
+                    controlledVelocityZ *= 0.72f
+                    colliderByPlayerId[second.player.id]?.velocity =
+                        BallVector3(controlledVelocityX, 0f, controlledVelocityZ)
+                }
 
                 if (first.team != second.team) {
                     val weaker = if (firstResistance < secondResistance) first else second
@@ -1244,15 +1255,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val matchPlayer = animatedPlayer.matchPlayer
             val model = matchPlayer.model
 
-            val movementSpeed =
-                if (matchPlayer === controlledPlayer) {
-                    sqrt(
-                        movementInputX * movementInputX +
-                            movementInputY * movementInputY
-                    ).coerceIn(0f, 1f)
-                } else {
-                    0.85f
-                }
+            val actualPlayerSpeed =
+                colliderByPlayerId[matchPlayer.player.id]?.velocity?.length() ?: 0f
+            val movementSpeed = (actualPlayerSpeed / 7.2f).coerceIn(0f, 1.5f)
 
             val animationDirection = when {
                 matchPlayer.player.position == PlayerPosition.GOALKEEPER ->
