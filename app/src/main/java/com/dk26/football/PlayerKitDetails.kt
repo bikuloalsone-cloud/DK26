@@ -51,6 +51,7 @@ object PlayerKitDetails {
         val topY = 1.285f
         val frontZ = 0.1535f
         val numberVertices = ArrayList<Float>()
+        val backNumberVertices = ArrayList<Float>()
 
         text.forEach { digit ->
             val pattern = digits[digit] ?: digits['0']!!
@@ -60,6 +61,7 @@ object PlayerKitDetails {
                     val x = cursorX + column * (cellWidth + cellGapX) + cellWidth * 0.5f
                     val y = topY - row * (cellHeight + cellGapY) - cellHeight * 0.5f
                     numberVertices.addAll(quad(x, y, frontZ, cellWidth, cellHeight).asIterable())
+                    backNumberVertices.addAll(quad(x, y, -frontZ, cellWidth, cellHeight).asIterable())
                 }
             }
             cursorX += digitWidth + 0.009f
@@ -69,6 +71,13 @@ object PlayerKitDetails {
                 PlayerGeometryPart(
                     name = "JerseyNumber",
                     vertices = numberVertices.toFloatArray(),
+                    color = numberColor.copyOf()
+                )
+            )
+            parts.add(
+                PlayerGeometryPart(
+                    name = "JerseyBackNumber",
+                    vertices = backNumberVertices.toFloatArray(),
                     color = numberColor.copyOf()
                 )
             )
