@@ -632,7 +632,9 @@ class BallPhysics(
      */
     private fun enforcePitchBounds() {
         val limitX = config.pitchHalfWidth - safeRadius
-        val limitZ = config.pitchHalfLength - safeRadius
+        // Le ballon doit pouvoir franchir le plan de la ligne de but :
+        // on ne le renvoie qu'après la ligne, sinon les buts sont impossibles.
+        val limitZ = config.pitchHalfLength + safeRadius
 
         if (abs(position.x) > limitX) {
             position = position.copy(
