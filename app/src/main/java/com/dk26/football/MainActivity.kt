@@ -235,6 +235,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var controlledVelocityZ = 0f
     @Volatile private var movementMultiplier = 1f
     @Volatile var onGoal: ((BallEvent) -> Unit)? = null
+    @Volatile var onPlayerHud: ((Float, String, String) -> Unit)? = null
+    private var playerHudAccumulator = 0f
 
     fun setTacticalMovementMultiplier(value: Float) {
         movementMultiplier = value.coerceIn(0.75f, 1.25f)
@@ -964,6 +966,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         if (currentControlledAction != action) {
             player.model.setAction(action)
             currentControlledAction = action
+        }
+
+        playerHudAccumulator += dt
+        if (playerHudAccumulator >= 0.20f) {
+            playerHudAccumulator = 0f
+            onPlayerHud?.invoke(staminaRatio, player.player.fullName, action.name)
         }
 
         // La vitesse réelle alimente les collisions et la conduite de balle.
