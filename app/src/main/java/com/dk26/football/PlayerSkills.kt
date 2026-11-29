@@ -199,6 +199,14 @@ object PlayerSkills {
         return (trainedSpeed / baseSpeed * trainingMultiplier).coerceIn(1f, 1.40f)
     }
 
+    /** Bonus relatif du style Long Throw, sans recompter la force de base. */
+    fun getLongThrowMultiplier(profile: PlayerSkillProfile): Float {
+        if (PlayStyle.LONG_THROW !in profile.playStyles) return 1f
+        val basePhysical = 0.70f + profile.physical.coerceIn(1, 99) / 100f
+        val trainedThrow = getEffect(profile, SkillAction.LONG_THROW).powerMultiplier
+        return (trainedThrow / basePhysical).coerceIn(1f, 1.35f)
+    }
+
     fun getWeakFootAccuracy(profile: PlayerSkillProfile): Float {
         return when (profile.weakFoot.coerceIn(1, 5)) {
             1 -> 0.55f
