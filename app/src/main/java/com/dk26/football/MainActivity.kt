@@ -948,7 +948,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val maxStamina = player.player.attributes.stamina.coerceIn(1, 99).toFloat()
         val currentStamina = staminaByPlayerId[player.player.id] ?: maxStamina
         val sprintIntent = inputLength > 0.86f && skillMoveAnimationRemaining <= 0f
-        val staminaChange = if (sprintIntent) -8.5f else if (inputLength > 0.08f) -2.2f else 4.8f
+        // Endurance réglée sur le temps de match accéléré (15 secondes de jeu par seconde réelle).
+        val staminaChange = if (sprintIntent) -0.58f
+            else if (inputLength > 0.08f) -0.12f
+            else 0.20f
         val stamina = (currentStamina + staminaChange * dt).coerceIn(0f, maxStamina)
         staminaByPlayerId[player.player.id] = stamina
 
@@ -1181,7 +1184,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val distance = kotlin.math.sqrt(dx * dx + dz * dz)
             val maxStamina = player.player.attributes.stamina.coerceIn(1, 99).toFloat()
             val currentStamina = staminaByPlayerId[player.player.id] ?: maxStamina
-            val staminaDelta = if (distance > 7f) -2.8f else 3.2f
+            val staminaDelta = if (distance > 7f) -0.22f else 0.18f
             val stamina = (currentStamina + staminaDelta * dt).coerceIn(0f, maxStamina)
             staminaByPlayerId[player.player.id] = stamina
             val staminaRatio = stamina / maxStamina.coerceAtLeast(1f)
