@@ -1281,8 +1281,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val targetX = (
                     home.first * 0.72f + ball.x * 0.28f + lane * (2.2f + tacticalIntent * 0.6f)
                 ).coerceIn(-29f, 29f)
-                val attackDepth = tacticalIntent * if (isAttacker) 5.5f else 2.5f +
-                    if (wingBack) 3.5f else 0f
+                val attackDepth = tacticalIntent * (if (isAttacker) 5.5f else 2.5f) +
+                    (if (wingBack) 3.5f else 0f)
                 val targetZ = if (ballOwner?.team == TeamSide.RED) {
                     (home.second * 0.88f + ball.z * 0.12f + attackDepth * 0.35f).coerceIn(-46f, 46f)
                 } else {
