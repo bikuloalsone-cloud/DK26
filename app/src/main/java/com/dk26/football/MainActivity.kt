@@ -145,6 +145,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var pitchLightBuffer = 0
     private var pitchDarkBuffer = 0
     private var linesBuffer = 0
+    private var stadiumBuffer = 0
+    private var stadiumVertexCount = 0
+    private var blueSeatBuffer = 0
+    private var blueSeatVertexCount = 0
+    private var redSeatBuffer = 0
+    private var redSeatVertexCount = 0
     private var ballBuffer = 0
     private var ballVertexCount = 0
 
@@ -222,6 +228,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     private val lineColor =
         floatArrayOf(0.96f, 0.97f, 0.92f, 1f)
+
+    private val stadiumColor = floatArrayOf(0.12f, 0.15f, 0.18f, 1f)
+    private val blueSeatColor = floatArrayOf(0.035f, 0.18f, 0.55f, 1f)
+    private val redSeatColor = floatArrayOf(0.62f, 0.055f, 0.045f, 1f)
 
     private val vertexShader = """
         attribute vec3 aPosition;
@@ -311,6 +321,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         linesVertexCount = lines.size / 3
         linesBuffer = uploadStaticGeometry(lines)
 
+        val stadium = buildStadium()
+        stadiumBuffer = uploadStaticGeometry(stadium.first)
+        stadiumVertexCount = stadium.first.size / 3
+        blueSeatBuffer = uploadStaticGeometry(stadium.second)
+        blueSeatVertexCount = stadium.second.size / 3
+        redSeatBuffer = uploadStaticGeometry(stadium.third)
+        redSeatVertexCount = stadium.third.size / 3
+
         buildPlayers()
 
         val ballVertices = buildBallSphere()
@@ -384,6 +402,13 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         GLES20.glUseProgram(program)
 
         drawStaticBuffer(
+            stadiumBuffer,
+            stadiumVertexCount,
+            GLES20.GL_TRIANGLES,
+            stadiumColor
+        )
+
+        drawStaticBuffer(
             pitchLightBuffer,
             pitchLightCount,
             GLES20.GL_TRIANGLES,
@@ -404,6 +429,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             linesVertexCount,
             GLES20.GL_LINES,
             lineColor
+        )
+
+        drawStaticBuffer(
+            blueSeatBuffer,
+            blueSeatVertexCount,
+            GLES20.GL_TRIANGLES,
+            blueSeatColor
+        )
+        drawStaticBuffer(
+            redSeatBuffer,
+            redSeatVertexCount,
+            GLES20.GL_TRIANGLES,
+            redSeatColor
         )
 
         for (batch in playerBatches) {
@@ -1233,6 +1271,80 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     // -------------------------------------------------
     // TERRAIN
     // -------------------------------------------------
+
+    /**
+     * Petit stade procédural : tribunes en gradins et blocs de sièges.
+     * Géométrie statique générée une seule fois au démarrage OpenGL.
+     */
+    private fun buildStadium(): Triple<FloatArray, FloatArray, FloatArray> {
+        val structure = FloatArrayBuilder()
+        val blueSeats = FloatArrayBuilder()
+        val redSeats = FloatArrayBuilder()
+
+        // Gradins latéraux.
+        for (row in 0 until 6) {
+            val inner = 37.2f + row * 1.15f
+            val outer = inner + 0.92f
+            val bottom = 0.25f + row * 0.72f
+            val top = bottom + 0.62f
+            addBox(structure, -outer, bottom, -58f, -inner, top, 58f)
+            addBox(structure, inner, bottom, -58f, outer, top, 58f)
+            var z = -56f
+            var seatIndex = 0
+            while (z < 56f) {
+                val target = if ((row + seatIndex) % 2 == 0) blueSeats else redSeats
+                addBox(target, -outer + 0.12f, top, z, -inner - 0.12f, top + 0.34f, z + 1.45f)
+                addBox(target, inner + 0.12f, top, z, outer - 0.12f, top + 0.34f, z + 1.45f)
+                z += 3.1f
+                seatIndex++
+            }
+        }
+
+        // Gradins derrière les deux buts.
+        for (row in 0 until 6) {
+            val inner = 54.2f + row * 1.15f
+            val outer = inner + 0.92f
+            val bottom = 0.25f + row * 0.72f
+            val top = bottom + 0.62f
+            addBox(structure, -35f, bottom, -outer, 35f, top, -inner)
+            addBox(structure, -35f, bottom, inner, 35f, top, outer)
+            var x = -33f
+            var seatIndex = 0
+            while (x < 33f) {
+                val target = if ((row + seatIndex) % 2 == 0) blueSeats else redSeats
+                addBox(target, x, top, -outer + 0.12f, x + 1.45f, top + 0.34f, -inner - 0.12f)
+                addBox(target, x, top, inner + 0.12f, x + 1.45f, top + 0.34f, outer - 0.12f)
+                x += 3.1f
+                seatIndex++
+            }
+        }
+        return Triple(structure.toArray(), blueSeats.toArray(), redSeats.toArray())
+    }
+
+    /** Ajoute un parallélépipède fermé, composé de 12 triangles. */
+    private fun addBox(
+        out: FloatArrayBuilder,
+        left: Float, bottom: Float, nearZ: Float,
+        right: Float, top: Float, farZ: Float
+    ) {
+        val a = floatArrayOf(left, bottom, nearZ)
+        val b = floatArrayOf(right, bottom, nearZ)
+        val c = floatArrayOf(right, top, nearZ)
+        val d = floatArrayOf(left, top, nearZ)
+        val e = floatArrayOf(left, bottom, farZ)
+        val f = floatArrayOf(right, bottom, farZ)
+        val g = floatArrayOf(right, top, farZ)
+        val h = floatArrayOf(left, top, farZ)
+        fun tri(p: FloatArray, q: FloatArray, r: FloatArray) {
+            out.add(p[0], p[1], p[2], q[0], q[1], q[2], r[0], r[1], r[2])
+        }
+        tri(a, b, c); tri(a, c, d)
+        tri(e, g, f); tri(e, h, g)
+        tri(a, e, f); tri(a, f, b)
+        tri(d, c, g); tri(d, g, h)
+        tri(a, d, h); tri(a, h, e)
+        tri(b, f, g); tri(b, g, c)
+    }
 
     private fun buildPitch(): Pair<FloatArray, FloatArray> {
 
