@@ -1413,7 +1413,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         updateControlledPlayer(deltaSeconds)
         updateCpuTeams(deltaSeconds)
-        resolvePlayerCollisions()
+        if (goalCelebrationRemaining <= 0f) {
+            resolvePlayerCollisions()
+        }
 
         // Réutilise les lots CPU entre les images pour limiter le garbage collector.
         cpuPlayerBatches.values.forEach { it.vertices.clear() }
