@@ -1379,7 +1379,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
             val animationDirection = when {
                 matchPlayer.player.position == PlayerPosition.GOALKEEPER ->
-                    goalkeeperDiveDirections[matchPlayer.player.id] ?: 0f
+                    (goalkeeperDiveDirections[matchPlayer.player.id] ?: 0f) *
+                        if (matchPlayer.team == TeamSide.RED) -1f else 1f
                 matchPlayer === controlledPlayer && skillMoveAnimationRemaining > 0f ->
                     if (skillMoveBallOffsetX >= 0f) 1f else -1f
                 matchPlayer === controlledPlayer -> movementInputX
