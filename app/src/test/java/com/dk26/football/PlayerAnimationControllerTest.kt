@@ -109,4 +109,20 @@ class PlayerAnimationControllerTest {
             abs(dragBack.torso.rotationX) > abs(ballRoll.torso.rotationX)
         )
     }
+
+    @Test
+    fun aerialHeaderIncludesAVisibleJumpAndForwardContactPose() {
+        val controller = PlayerAnimationController()
+        controller.setAction(PlayerAction.HEADER)
+
+        val pose = controller.update(
+            deltaSeconds = 0.17f,
+            movementSpeed = 1f,
+            direction = 0.45f
+        )
+
+        assertTrue("La tête doit provoquer une impulsion verticale", pose.torso.offsetY > 0.15f)
+        assertTrue("Le buste doit accompagner le contact aérien", pose.torso.rotationX < -0.25f)
+        assertTrue("Les bras doivent aider à l'équilibre", pose.leftArm.rotationX < -0.55f)
+    }
 }
