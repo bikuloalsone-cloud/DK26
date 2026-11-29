@@ -59,7 +59,7 @@ class GameControlsOverlay(context: Context, listener: GameCommandListener) : Fra
         addRow("PRESSING" to GameCommand.PRESSING_ON, "STOP PRESS" to GameCommand.PRESSING_OFF)
         addRow("DÉFENSIF" to GameCommand.PLAN_DEFENSIVE, "ÉQUILIBRÉ" to GameCommand.PLAN_BALANCED)
         addRow("OFFENSIF" to GameCommand.PLAN_ATTACKING, "CHANGER JOUEUR" to GameCommand.SWITCH_PLAYER)
-        addRow("TERMINER" to GameCommand.END_MATCH, "—" to GameCommand.END_MATCH)
+        addRow("TERMINER" to GameCommand.END_MATCH)
         addView(panel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(8), dp(8))
         })
