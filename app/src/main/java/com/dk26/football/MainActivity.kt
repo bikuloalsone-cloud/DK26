@@ -189,6 +189,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var skillMoveBallOffsetZ = 0f
     private var ballOwner: MatchPlayer? = null
     private var lastBallTouchTeam: TeamSide? = null
+    private var goalCelebrationRemaining = 0f
+    private var pendingGoalRestart: TeamSide? = null
     private var cameraX = 0f
     private var cameraZ = 0f
     private var cameraInitialized = false
@@ -915,6 +917,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     // -------------------------------------------------
 
     private fun updateControlledPlayer(deltaSeconds: Float) {
+        if (goalCelebrationRemaining > 0f) {
+            controlledCollider?.velocity = BallVector3.ZERO
+            controlledVelocityX = 0f
+            controlledVelocityZ = 0f
+            return
+        }
         val player = controlledPlayer ?: return
         val collider = controlledCollider ?: return
         val dt = deltaSeconds.coerceIn(0f, 0.05f)
@@ -1019,7 +1027,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
      */
     private fun updateCpuTeams(deltaSeconds: Float) {
         val dt = deltaSeconds.coerceIn(0f, 0.05f)
-        if (dt <= 0f) return
+        if (dt <= 0f || goalCelebrationRemaining > 0f) return
         aiKickCooldown = (aiKickCooldown - dt).coerceAtLeast(0f)
         tackleCooldown = (tackleCooldown - dt).coerceAtLeast(0f)
         cpuTackleCooldown = (cpuTackleCooldown - dt).coerceAtLeast(0f)
@@ -1930,6 +1938,17 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     private fun updateBall(deltaSeconds: Float) {
+        if (goalCelebrationRemaining > 0f) {
+            goalCelebrationRemaining = (goalCelebrationRemaining - deltaSeconds.coerceAtLeast(0f))
+                .coerceAtLeast(0f)
+            if (goalCelebrationRemaining <= 0f) {
+                val scoringSide = pendingGoalRestart
+                pendingGoalRestart = null
+                if (scoringSide != null) resetForKickoff(scoringSide)
+            }
+            return
+        }
+
         updateBallPossession(deltaSeconds)
 
         val events = ballPhysics.update(
@@ -1955,9 +1974,34 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         goalsScored.forEach { event -> onGoal?.invoke(event) }
         goalsScored.firstOrNull()?.let { event ->
             val scoringSide = if (event.position.z > 0f) TeamSide.BLUE else TeamSide.RED
-            resetForKickoff(scoringSide)
+            startGoalCelebration(scoringSide)
         } ?: events.firstOrNull { it.type == BallEventType.OUT_OF_BOUNDS }?.let { event ->
             restartFromOutOfBounds(event.position)
+        }
+    }
+
+    /** Arrête brièvement le jeu et anime les joueurs de l'équipe qui vient de marquer. */
+    private fun startGoalCelebration(scoringSide: TeamSide) {
+        ballOwner = null
+        lastBallTouchTeam = scoringSide
+        ballPhysics.reset(BallVector3(0f, ballPhysics.config.radius, 0f))
+        pendingGoalRestart = scoringSide
+        goalCelebrationRemaining = 2.2f
+        controlledVelocityX = 0f
+        controlledVelocityZ = 0f
+        movementInputX = 0f
+        movementInputY = 0f
+        skillMoveAnimationRemaining = 0f
+        skillMoveBallOffsetX = 0f
+        skillMoveBallOffsetZ = 0f
+        animatedPlayers.forEach { entry ->
+            entry.matchPlayer.model.setAction(
+                if (entry.matchPlayer.team == scoringSide) {
+                    PlayerAction.GOAL_CELEBRATION
+                } else {
+                    PlayerAction.IDLE
+                }
+            )
         }
     }
 
@@ -2041,6 +2085,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     /** Replace les deux équipes et prépare un vrai engagement après chaque but. */
     private fun resetForKickoff(scoringSide: TeamSide) {
+        goalCelebrationRemaining = 0f
+        pendingGoalRestart = null
         animatedPlayers.forEach { entry ->
             val player = entry.matchPlayer
             val home = playerHomePositions[player.player.id] ?: (player.x to player.z)
