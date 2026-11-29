@@ -81,4 +81,32 @@ class PlayerAnimationControllerTest {
         assertNotEquals(stepOver.leftLeg.rotationX, roulette.leftLeg.rotationX, 0.001f)
         assertNotEquals(stepOver.torso.rotationY, roulette.torso.rotationY, 0.001f)
     }
+
+    @Test
+    fun expandedSkillMoveSetHasDistinctBodyPoses() {
+        fun pose(action: PlayerAction) = PlayerAnimationController().apply {
+            setAction(action)
+        }.update(
+            deltaSeconds = 0.16f,
+            movementSpeed = 1f,
+            direction = 0.85f
+        )
+
+        val ballRoll = pose(PlayerAction.BALL_ROLL)
+        val heelToHeel = pose(PlayerAction.HEEL_TO_HEEL)
+        val dragBack = pose(PlayerAction.DRAG_BACK)
+
+        assertTrue(
+            "Ball roll doit avoir son propre mouvement de jambe",
+            abs(ballRoll.leftLeg.rotationX - heelToHeel.leftLeg.rotationX) > 0.02f
+        )
+        assertTrue(
+            "Heel-to-heel doit se distinguer du drag back",
+            abs(heelToHeel.rightLeg.rotationX - dragBack.rightLeg.rotationX) > 0.02f
+        )
+        assertTrue(
+            "Le drag back doit incliner davantage le torse",
+            abs(dragBack.torso.rotationX) > abs(ballRoll.torso.rotationX)
+        )
+    }
 }
