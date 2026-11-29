@@ -470,7 +470,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                         0.42f,
                         matchPlayer.z
                     ),
-                    radius = 0.43f
+                    radius = if (matchPlayer.player.position == PlayerPosition.GOALKEEPER) 0.72f else 0.43f
                 )
 
                 playerColliders.add(collider)
