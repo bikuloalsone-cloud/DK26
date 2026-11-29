@@ -16,7 +16,8 @@ interface GameCommandListener {
 enum class GameCommand {
     PASS_SHORT, PASS_THROUGH, PASS_LONG, CROSS,
     SHOOT, SHOOT_POWER, SHOOT_PLACED, SHOOT_CURVE, SHOOT_VOLLEY,
-    TACKLE_STANDING, TACKLE_SLIDE, SKILL_STEP_OVER, SKILL_ROULETTE, SKILL_ELASTICO, SKILL_RAINBOW, PRESSING_ON, PRESSING_OFF,
+    TACKLE_STANDING, TACKLE_SLIDE, SKILL_STEP_OVER, SKILL_ROULETTE, SKILL_ELASTICO, SKILL_RAINBOW,
+    SKILL_BALL_ROLL, SKILL_HEEL_TO_HEEL, SKILL_DRAG_BACK, PRESSING_ON, PRESSING_OFF,
     PLAN_DEFENSIVE, PLAN_BALANCED, PLAN_ATTACKING, SWITCH_PLAYER, END_MATCH
 }
 
@@ -53,10 +54,12 @@ class GameControlsOverlay(context: Context, listener: GameCommandListener) : Fra
         addRow("VOLÉE" to GameCommand.SHOOT_VOLLEY, "TACLE" to GameCommand.TACKLE_STANDING)
         addRow("PASSEMENT" to GameCommand.SKILL_STEP_OVER, "ROULETTE" to GameCommand.SKILL_ROULETTE)
         addRow("ELASTICO" to GameCommand.SKILL_ELASTICO, "SOMBRERO" to GameCommand.SKILL_RAINBOW)
-        addRow("GLISSADE" to GameCommand.TACKLE_SLIDE, "PRESSING" to GameCommand.PRESSING_ON)
-        addRow("STOP PRESS" to GameCommand.PRESSING_OFF, "DÉFENSIF" to GameCommand.PLAN_DEFENSIVE)
-        addRow("ÉQUILIBRÉ" to GameCommand.PLAN_BALANCED, "OFFENSIF" to GameCommand.PLAN_ATTACKING)
-        addRow("CHANGER JOUEUR" to GameCommand.SWITCH_PLAYER, "TERMINER" to GameCommand.END_MATCH)
+        addRow("BALL ROLL" to GameCommand.SKILL_BALL_ROLL, "TALON-TALON" to GameCommand.SKILL_HEEL_TO_HEEL)
+        addRow("DRAG BACK" to GameCommand.SKILL_DRAG_BACK, "GLISSADE" to GameCommand.TACKLE_SLIDE)
+        addRow("PRESSING" to GameCommand.PRESSING_ON, "STOP PRESS" to GameCommand.PRESSING_OFF)
+        addRow("DÉFENSIF" to GameCommand.PLAN_DEFENSIVE, "ÉQUILIBRÉ" to GameCommand.PLAN_BALANCED)
+        addRow("OFFENSIF" to GameCommand.PLAN_ATTACKING, "CHANGER JOUEUR" to GameCommand.SWITCH_PLAYER)
+        addRow("TERMINER" to GameCommand.END_MATCH, "—" to GameCommand.END_MATCH)
         addView(panel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(8), dp(8))
         })
