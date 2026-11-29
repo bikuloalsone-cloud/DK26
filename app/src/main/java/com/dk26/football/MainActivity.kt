@@ -1166,7 +1166,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val keeperZ = (home.second - rushStep).coerceAtLeast(39f)
                 val diving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
                 moveCpu(entry, keeperX, keeperZ, if (diving) 8.2f else 4.8f)
+            } else if (entry === nearestRed && ballOwner === player) {
+                // Le porteur rouge conduit le ballon vers le but bleu au lieu de rester sur place.
+                val forwardLane = (player.x * 0.18f).coerceIn(-2.8f, 2.8f)
+                val targetX = (player.x - forwardLane * 0.10f).coerceIn(-27f, 27f)
+                val targetZ = (player.z - 14f).coerceAtLeast(-48f)
+                moveCpu(entry, targetX, targetZ, 5.1f)
             } else if (entry === nearestRed) {
+                // Sans possession, l'attaquant reste derrière le ballon pour le presser.
                 moveCpu(entry, ball.x, ball.z + 0.8f, 5.4f)
             } else {
                 val forwardRun = if (player.player.position == PlayerPosition.STRIKER ||
@@ -1220,24 +1227,52 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             }
         }
 
-        // L'adversaire tente une frappe lorsqu'il récupère le ballon près du but.
-        if (aiKickCooldown <= 0f && nearestRed != null) {
-            val dx = nearestRed.matchPlayer.x - ball.x
-            val dz = nearestRed.matchPlayer.z - ball.z
-            val closeEnough = dx * dx + dz * dz < 2.0f
-            val ballLow = ball.y < 1.8f
-            if (closeEnough && ballLow) {
-                val aimX = (-ball.x / 30f).coerceIn(-0.45f, 0.45f)
-                val isShootingRange = ball.z < -27f
-                val direction = BallVector3(aimX, 0f, -1f).normalized()
+        // L'IA garde la balle, progresse, combine avec un partenaire et choisit son moment de tir.
+        if (aiKickCooldown <= 0f && nearestRed != null &&
+            ballOwner === nearestRed.matchPlayer && ball.y < 1.8f
+        ) {
+            val carrier = nearestRed.matchPlayer
+            val distanceToGoal = kotlin.math.abs(-52.5f - ball.z)
+            val inShootingZone = ball.z < -25f && distanceToGoal < 28f
+            val redPassingOptions = redPlayers.filter {
+                it.matchPlayer !== carrier &&
+                    it.matchPlayer.z < carrier.z - 3.0f
+            }
+            val receiver = redPassingOptions.minByOrNull { entry ->
+                val dx = entry.matchPlayer.x - carrier.x
+                val dz = entry.matchPlayer.z - carrier.z
+                val distance = sqrt(dx * dx + dz * dz)
+                val lanePenalty = kotlin.math.abs(dx) * 0.10f
+                distance + lanePenalty
+            }
+            val shotRoll = kotlin.random.Random.nextFloat()
+            val shouldShoot = inShootingZone && (receiver == null || shotRoll < 0.62f)
+            if (shouldShoot) {
+                val aimX = (-ball.x / 35f).coerceIn(-0.52f, 0.52f)
+                val profile = PlayerSkills.createProfile(carrier.player)
+                val shotEffect = PlayerSkills.getEffect(profile, SkillAction.FINESSE_SHOT)
+                val shotPower = (0.68f + carrier.player.attributes.shotPower / 310f).coerceIn(0.72f, 0.96f)
+                val spread = (1.10f - shotEffect.accuracyMultiplier).coerceIn(0.02f, 0.28f)
+                val adjustedAim = (aimX + (kotlin.random.Random.nextFloat() - 0.5f) * spread).coerceIn(-0.60f, 0.60f)
                 ballOwner = null
-                ballPhysics.kick(
-                    direction = direction,
-                    power = if (isShootingRange) 0.78f else 0.46f,
-                    lift = if (isShootingRange) 0.16f else 0.04f
+                ballPhysics.shoot(
+                    direction = BallVector3(adjustedAim, 0f, -1f).normalized(),
+                    power = shotPower,
+                    lift = if (ball.z < -36f) 0.10f else 0.18f
                 )
-                aiKickCooldown = if (isShootingRange) 2.0f else 1.35f
-                nearestRed.matchPlayer.model.setAction(PlayerAction.SHOOT)
+                carrier.model.setAction(PlayerAction.FINESSE_SHOT)
+                aiKickCooldown = 1.8f
+            } else if (receiver != null && (ball.z < 4f || shotRoll > 0.72f)) {
+                val teammate = receiver.matchPlayer
+                val dx = teammate.x - ball.x
+                val dz = teammate.z - ball.z
+                val distance = sqrt(dx * dx + dz * dz).coerceAtLeast(0.1f)
+                val lead = (distance * 0.16f).coerceIn(0.8f, 4.0f)
+                val passDirection = BallVector3(dx, 0f, dz - lead).normalized()
+                ballOwner = null
+                ballPhysics.throughPass(passDirection, 0.52f)
+                carrier.model.setAction(PlayerAction.LONG_PASS)
+                aiKickCooldown = 1.15f
             }
         }
     }
