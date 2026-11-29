@@ -71,7 +71,7 @@ data class BallPhysicsConfig(
  */
 data class BallPlayerCollider(
     var position: BallVector3,
-    val radius: Float = 0.38f,
+    var radius: Float = 0.38f,
     var velocity: BallVector3 = BallVector3.ZERO
 )
 
