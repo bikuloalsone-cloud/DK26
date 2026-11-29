@@ -54,6 +54,21 @@ class PlayerAnimationControllerTest {
     }
 
     @Test
+    fun goalCelebrationRaisesBothArmsAndBounces() {
+        val controller = PlayerAnimationController()
+        controller.setAction(PlayerAction.GOAL_CELEBRATION)
+        val pose = controller.update(
+            deltaSeconds = 0.10f,
+            movementSpeed = 1f,
+            direction = 0f
+        )
+
+        assertTrue("La célébration doit lever le bras gauche", pose.leftArm.rotationX < -0.8f)
+        assertTrue("La célébration doit lever le bras droit", pose.rightArm.rotationX < -0.8f)
+        assertTrue("La célébration doit inclure un saut visible", pose.torso.offsetY > 0.05f)
+    }
+
+    @Test
     fun signatureSkillMovesHaveDifferentPoses() {
         val stepOver = PlayerAnimationController().apply {
             setAction(PlayerAction.STEP_OVER)
