@@ -151,6 +151,7 @@ class BallPhysics(
         velocity = BallVector3.ZERO
         spin = BallVector3.ZERO
         isMoving = false
+        capturedThisFrame = false
         lastKickPower = 0f
         events.clear()
     }
@@ -319,8 +320,10 @@ class BallPhysics(
         )
 
         val stepTime = frameTime / steps
+        capturedThisFrame = false
 
         repeat(steps) {
+            if (capturedThisFrame) return@repeat
             val previousPosition = position
 
             integrate(stepTime)
@@ -338,7 +341,7 @@ class BallPhysics(
             enforcePitchBounds()
         }
 
-        isMoving = velocity.length() > 0.025f
+        isMoving = !capturedThisFrame && velocity.length() > 0.025f
 
         if (!isMoving) {
             velocity = BallVector3.ZERO
@@ -467,6 +470,7 @@ class BallPhysics(
                         velocity = BallVector3.ZERO
                         spin = BallVector3.ZERO
                         isMoving = false
+                        capturedThisFrame = true
                         events.add(
                             BallEvent(
                                 BallEventType.GOALKEEPER_CATCH,
