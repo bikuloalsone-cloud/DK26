@@ -179,6 +179,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val playerHomePositions = HashMap<String, Pair<Float, Float>>()
     private var aiKickCooldown = 0f
     private var tackleCooldown = 0f
+    private var cpuTackleCooldown = 0f
     private var skillMoveCooldown = 0f
     private var skillMoveAnimationRemaining = 0f
     private var skillMoveAnimationAction = PlayerAction.DRIBBLE
@@ -773,6 +774,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         playerHomePositions.clear()
         aiKickCooldown = 0f
         tackleCooldown = 0f
+        cpuTackleCooldown = 0f
         skillMoveCooldown = 0f
         ballOwner = null
         stunnedCpuSeconds.clear()
@@ -993,6 +995,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         if (dt <= 0f) return
         aiKickCooldown = (aiKickCooldown - dt).coerceAtLeast(0f)
         tackleCooldown = (tackleCooldown - dt).coerceAtLeast(0f)
+        cpuTackleCooldown = (cpuTackleCooldown - dt).coerceAtLeast(0f)
         skillMoveCooldown = (skillMoveCooldown - dt).coerceAtLeast(0f)
         val stunnedIterator = stunnedCpuSeconds.keys.toList()
         stunnedIterator.forEach { id ->
@@ -1029,6 +1032,59 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val dx = it.matchPlayer.x - ball.x
             val dz = it.matchPlayer.z - ball.z
             dx * dx + dz * dz
+        }
+
+        // Le CPU peut réellement récupérer le ballon par un tacle/interception.
+        val blueCarrier = ballOwner?.takeIf { it.team == TeamSide.BLUE }
+        if (blueCarrier != null && nearestRed != null && cpuTackleCooldown <= 0f) {
+            val defender = nearestRed.matchPlayer
+            val dx = defender.x - blueCarrier.x
+            val dz = defender.z - blueCarrier.z
+            val defenderDistance = sqrt(dx * dx + dz * dz)
+            val ballDx = defender.x - ball.x
+            val ballDz = defender.z - ball.z
+            val ballDistance = sqrt(ballDx * ballDx + ballDz * ballDz)
+            if (defenderDistance < 1.55f && ballDistance < 1.85f) {
+                val profile = PlayerSkills.createProfile(defender.player)
+                val interception = PlayerSkills.getEffect(profile, SkillAction.INTERCEPTION)
+                val styleBonus = if (PlayStyle.INTERCEPTOR in profile.playStyles) 0.13f else 0f
+                val tackleChance = (0.20f +
+                    defender.player.attributes.standingTackle / 160f +
+                    (interception.accuracyMultiplier - 1f) * 0.16f +
+                    styleBonus
+                ).coerceIn(0.25f, 0.84f)
+                val carrierId = blueCarrier.player.id
+                if (kotlin.random.Random.nextFloat() < tackleChance) {
+                    ballOwner = defender
+                    defender.model.setAction(PlayerAction.DEFEND)
+                    blueCarrier.model.setAction(PlayerAction.TURN)
+                    stunnedCpuSeconds[carrierId] = 0.30f
+                    // Le joueur bleu le plus proche reprend immédiatement la défense.
+                    val replacement = animatedPlayers
+                        .filter {
+                            it.matchPlayer.team == TeamSide.BLUE &&
+                                it.matchPlayer !== blueCarrier &&
+                                it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+                        }
+                        .minByOrNull {
+                            val sx = it.matchPlayer.x - ball.x
+                            val sz = it.matchPlayer.z - ball.z
+                            sx * sx + sz * sz
+                        }
+                    if (replacement != null) {
+                        controlledPlayer = replacement.matchPlayer
+                        controlledCollider = colliderByPlayerId[replacement.matchPlayer.player.id]
+                        currentControlledAction = null
+                        controlledVelocityX = 0f
+                        controlledVelocityZ = 0f
+                        movementInputX = 0f
+                        movementInputY = 0f
+                    }
+                    cpuTackleCooldown = 1.05f
+                } else {
+                    cpuTackleCooldown = 0.48f
+                }
+            }
         }
 
         fun moveCpu(entry: AnimatedPlayer, targetX: Float, targetZ: Float, speedLimit: Float) {
