@@ -207,7 +207,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val bufferId: Int,
         var vertexCount: Int,
         val color: FloatArray,
-        var stagingBuffer: FloatBuffer
+        var stagingBuffer: FloatBuffer,
+        var gpuCapacityBytes: Int
     )
 
     private data class AnimatedPlayer(
@@ -1664,7 +1665,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                         bufferId = bufferId,
                         vertexCount = data.size / 3,
                         color = cpuBatch.color,
-                        stagingBuffer = upload.second
+                        stagingBuffer = upload.second,
+                        gpuCapacityBytes = upload.third
                     )
 
                     playerBatches.add(gpuBatch)
@@ -1675,9 +1677,11 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val upload = uploadDynamicGeometry(
                     data,
                     gpuBatch.bufferId,
-                    gpuBatch.stagingBuffer
+                    gpuBatch.stagingBuffer,
+                    gpuBatch.gpuCapacityBytes
                 )
                 gpuBatch.stagingBuffer = upload.second
+                gpuBatch.gpuCapacityBytes = upload.third
                 gpuBatch.vertexCount = data.size / 3
             }
         }
@@ -1686,16 +1690,18 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private fun uploadDynamicGeometry(
         vertices: FloatArray,
         existingBuffer: Int,
-        existingStaging: FloatBuffer? = null
-    ): Pair<Int, FloatBuffer> {
+        existingStaging: FloatBuffer? = null,
+        existingCapacityBytes: Int = 0
+    ): Triple<Int, FloatBuffer, Int> {
 
         var bufferId = existingBuffer
+        var capacityBytes = existingCapacityBytes
         if (vertices.isEmpty()) {
             val emptyBuffer = existingStaging ?: ByteBuffer
                 .allocateDirect(3 * Float.SIZE_BYTES)
                 .order(ByteOrder.nativeOrder())
                 .asFloatBuffer()
-            return bufferId to emptyBuffer
+            return Triple(bufferId, emptyBuffer, capacityBytes)
         }
 
         if (bufferId == 0) {
@@ -1708,7 +1714,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 .allocateDirect(vertices.size * Float.SIZE_BYTES)
                 .order(ByteOrder.nativeOrder())
                 .asFloatBuffer()
-            return 0 to fallback
+            return Triple(0, fallback, capacityBytes)
         }
 
         // Le FloatBuffer direct est conservé par lot GPU et redimensionné seulement si nécessaire.
@@ -1729,17 +1735,28 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         staging.position(0)
         staging.limit(vertices.size)
 
+        val dataBytes = vertices.size * Float.SIZE_BYTES
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, bufferId)
-        GLES20.glBufferData(
-            GLES20.GL_ARRAY_BUFFER,
-            vertices.size * Float.SIZE_BYTES,
-            staging,
-            GLES20.GL_DYNAMIC_DRAW
-        )
+        if (dataBytes > capacityBytes) {
+            GLES20.glBufferData(
+                GLES20.GL_ARRAY_BUFFER,
+                dataBytes,
+                staging,
+                GLES20.GL_DYNAMIC_DRAW
+            )
+            capacityBytes = dataBytes
+        } else {
+            GLES20.glBufferSubData(
+                GLES20.GL_ARRAY_BUFFER,
+                0,
+                dataBytes,
+                staging
+            )
+        }
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
 
         staging.clear()
-        return bufferId to staging
+        return Triple(bufferId, staging, capacityBytes)
     }
 
     // -------------------------------------------------
