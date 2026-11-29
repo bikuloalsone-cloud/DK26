@@ -1102,6 +1102,51 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
     }
 
+    /** Résout les contacts corps-à-corps pour empêcher les joueurs de se traverser. */
+    private fun resolvePlayerCollisions() {
+        for (i in 0 until animatedPlayers.size) {
+            val first = animatedPlayers[i].matchPlayer
+            for (j in i + 1 until animatedPlayers.size) {
+                val second = animatedPlayers[j].matchPlayer
+                var dx = first.x - second.x
+                var dz = first.z - second.z
+                var distanceSquared = dx * dx + dz * dz
+                val firstKeeper = first.player.position == PlayerPosition.GOALKEEPER
+                val secondKeeper = second.player.position == PlayerPosition.GOALKEEPER
+                val minimumDistance = if (firstKeeper || secondKeeper) 0.92f else 0.78f
+                if (distanceSquared >= minimumDistance * minimumDistance) continue
+
+                if (distanceSquared < 0.0001f) {
+                    dx = if (i % 2 == 0) 0.02f else -0.02f
+                    dz = if (j % 2 == 0) 1f else -1f
+                    distanceSquared = dx * dx + dz * dz
+                }
+                val distance = sqrt(distanceSquared).coerceAtLeast(0.001f)
+                val overlap = minimumDistance - distance
+                val nx = dx / distance
+                val nz = dz / distance
+                val firstResistance = 1f + first.player.attributes.strength / 100f
+                val secondResistance = 1f + second.player.attributes.strength / 100f
+                val resistanceTotal = firstResistance + secondResistance
+                val firstShare = secondResistance / resistanceTotal
+                val secondShare = firstResistance / resistanceTotal
+
+                first.x = (first.x + nx * overlap * firstShare).coerceIn(-32f, 32f)
+                first.z = (first.z + nz * overlap * firstShare).coerceIn(-50f, 50f)
+                second.x = (second.x - nx * overlap * secondShare).coerceIn(-32f, 32f)
+                second.z = (second.z - nz * overlap * secondShare).coerceIn(-50f, 50f)
+
+                colliderByPlayerId[first.player.id]?.position = BallVector3(first.x, 0.42f, first.z)
+                colliderByPlayerId[second.player.id]?.position = BallVector3(second.x, 0.42f, second.z)
+
+                if (first.team != second.team) {
+                    val weaker = if (firstResistance < secondResistance) first else second
+                    weaker.model.setAction(PlayerAction.TURN)
+                }
+            }
+        }
+    }
+
     // -------------------------------------------------
     // ANIMATION DES 22 JOUEURS
     // -------------------------------------------------
@@ -1110,6 +1155,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         updateControlledPlayer(deltaSeconds)
         updateCpuTeams(deltaSeconds)
+        resolvePlayerCollisions()
 
         val groups = LinkedHashMap<String, CpuPlayerBatch>()
 
