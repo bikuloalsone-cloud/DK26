@@ -610,7 +610,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val dx = targetX - player.x
             val dz = targetZ - player.z
             val distance = kotlin.math.sqrt(dx * dx + dz * dz)
-            val maxStep = speedLimit * dt
+            val maxStep = speedLimit * MatchTeamSetup.aiIntensity() * dt
             if (distance > 0.08f) {
                 val step = distance.coerceAtMost(maxStep)
                 player.x = (player.x + dx / distance * step).coerceIn(-32f, 32f)
