@@ -991,7 +991,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                     player.player.position == PlayerPosition.LEFT_WINGER ||
                     player.player.position == PlayerPosition.RIGHT_WINGER) 5.5f else 0f
                 val targetX = home.first + (ball.x * 0.12f).coerceIn(-4f, 4f)
-                val targetZ = home.second + forwardRun +
+                val targetZ = home.second - forwardRun +
                     ((ball.z - home.second) * 0.08f).coerceIn(-3f, 3f)
                 moveCpu(entry, targetX, targetZ, 3.2f)
             }
