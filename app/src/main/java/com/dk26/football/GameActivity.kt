@@ -119,8 +119,14 @@ class GameActivity : Activity(), GameCommandListener {
             GameCommand.SHOOT_PLACED -> kick("TIR PLACÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(.25f, modified(SkillAction.FINESSE_SHOT, .62f)) }
             GameCommand.SHOOT_CURVE -> kick("TIR ENROULÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(-.40f, modified(SkillAction.FINESSE_SHOT, .75f)) }
             GameCommand.SHOOT_VOLLEY -> kick("VOLÉE", SkillAction.AERIAL_DUEL) { renderer.shootBall(0f, modified(SkillAction.AERIAL_DUEL, .85f)) }
-            GameCommand.TACKLE_STANDING -> show("TACLE : action défensive sélectionnée")
-            GameCommand.TACKLE_SLIDE -> show("GLISSADE : action défensive sélectionnée")
+            GameCommand.TACKLE_STANDING -> {
+                gameView.queueEvent { renderer.performTackle(false) }
+                show("TACLE DEBOUT")
+            }
+            GameCommand.TACKLE_SLIDE -> {
+                gameView.queueEvent { renderer.performTackle(true) }
+                show("TACLE GLISSÉ")
+            }
             GameCommand.PRESSING_ON -> { pressing = true; renderer.setTacticalMovementMultiplier(mentalityMultiplier() * 1.12f); show("PRESSING ACTIVÉ") }
             GameCommand.PRESSING_OFF -> { pressing = false; renderer.setTacticalMovementMultiplier(mentalityMultiplier()); show("PRESSING ARRÊTÉ") }
             GameCommand.PLAN_DEFENSIVE -> setPlan("DÉFENSIF", .92f)
