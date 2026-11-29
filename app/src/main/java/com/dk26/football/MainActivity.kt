@@ -172,6 +172,11 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var skillMoveCooldown = 0f
     private var skillMoveAnimationRemaining = 0f
     private var skillMoveAnimationAction = PlayerAction.DRIBBLE
+    private var skillMoveElapsed = 0f
+    private var skillMoveBallOffsetX = 0f
+    private var skillMoveBallOffsetZ = 0f
+    private var ballOwner: MatchPlayer? = null
+    private val stunnedCpuSeconds = HashMap<String, Float>()
 
     private var pitchLightCount = 0
     private var pitchDarkCount = 0
@@ -303,22 +308,26 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             0f,
             -1f
         ).normalized()
+        ballOwner = null
         ballPhysics.kick(clearance, if (slide) 0.48f else 0.36f, 0.025f)
-        controlled.model.setAction(PlayerAction.DEFEND)
+        skillMoveAnimationAction = if (slide) PlayerAction.SLIDE_TACKLE else PlayerAction.DEFEND
+        skillMoveAnimationRemaining = if (slide) 0.76f else 0.42f
+        controlled.model.setAction(skillMoveAnimationAction)
+        currentControlledAction = skillMoveAnimationAction
         opponent.matchPlayer.model.setAction(PlayerAction.TURN)
         return true
     }
 
-    /** Geste technique contextuel : la réussite dépend du niveau de gestes et de la proximité du ballon. */
+    /** Geste technique animé : chaque mouvement possède sa propre pose et sa propre sortie de balle. */
     fun performSkillMove(move: Int): Boolean {
         if (skillMoveCooldown > 0f) return false
         val controlled = controlledPlayer ?: return false
         val profile = PlayerSkills.createProfile(controlled.player)
         val requiredLevel = when (move) {
-            1 -> 1 // passement de jambes
-            2 -> 3 // roulette
-            3 -> 4 // elastico
-            4 -> 5 // sombrero
+            1 -> 1
+            2 -> 3
+            3 -> 4
+            4 -> 5
             else -> return false
         }
         if (!PlayerSkills.canPerformSkillMove(profile, requiredLevel)) return false
@@ -328,47 +337,110 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         if (ballDx * ballDx + ballDz * ballDz > 5.76f || ballPhysics.position.y > 1.25f) return false
 
         val defender = animatedPlayers
-            .filter { it.matchPlayer.team == TeamSide.RED }
+            .filter { it.matchPlayer.team == TeamSide.RED && it.matchPlayer.player.position != PlayerPosition.GOALKEEPER }
             .minByOrNull {
                 val dx = it.matchPlayer.x - controlled.x
                 val dz = it.matchPlayer.z - controlled.z
                 dx * dx + dz * dz
             }
-        val escapeSide = if (defender != null && defender.matchPlayer.x < controlled.x) 1f else -1f
-        val forwardZ = -1f
-        val direction: BallVector3
-        val power: Float
-        val lift: Float
+        val defenderDx = (defender?.matchPlayer?.x ?: controlled.x + 3f) - controlled.x
+        val defenderDz = (defender?.matchPlayer?.z ?: controlled.z + 3f) - controlled.z
+        val defenderDistance = sqrt(defenderDx * defenderDx + defenderDz * defenderDz)
+        val escapeSide = if (defenderDx < 0f) 1f else -1f
+        val action: PlayerAction
+        val offsetX: Float
+        val offsetZ: Float
+
         when (move) {
             1 -> {
-                direction = BallVector3(escapeSide * 0.72f, 0f, forwardZ).normalized()
-                power = 0.18f
-                lift = 0.015f
+                action = PlayerAction.STEP_OVER
+                offsetX = escapeSide * 0.48f
+                offsetZ = -0.60f
             }
             2 -> {
-                direction = BallVector3(escapeSide, 0f, forwardZ * 0.55f).normalized()
-                power = 0.24f
-                lift = 0.02f
+                action = PlayerAction.ROULETTE
+                offsetX = escapeSide * 0.68f
+                offsetZ = -0.30f
             }
             3 -> {
-                direction = BallVector3(-escapeSide * 0.88f, 0f, forwardZ).normalized()
-                power = 0.27f
-                lift = 0.025f
+                action = PlayerAction.ELASTICO
+                offsetX = -escapeSide * 0.72f
+                offsetZ = -0.58f
             }
             else -> {
-                direction = BallVector3(escapeSide * 0.18f, 0f, forwardZ).normalized()
-                power = 0.34f
-                lift = 0.58f
+                action = PlayerAction.RAINBOW_FLICK
+                offsetX = escapeSide * 0.12f
+                offsetZ = -0.62f
             }
         }
-        ballPhysics.kick(direction, power, lift)
-        skillMoveAnimationAction = if (move == 4) PlayerAction.JUMP else PlayerAction.DRIBBLE
-        skillMoveAnimationRemaining = if (move == 4) 0.82f else 0.68f
-        controlled.model.setAction(skillMoveAnimationAction)
-        currentControlledAction = skillMoveAnimationAction
-        defender?.matchPlayer?.model?.setAction(PlayerAction.TURN)
+
+        skillMoveAnimationAction = action
+        skillMoveAnimationRemaining = when (move) {
+            1 -> 0.68f
+            2 -> 0.82f
+            3 -> 0.56f
+            else -> 0.88f
+        }
+        skillMoveElapsed = 0f
+        skillMoveBallOffsetX = offsetX
+        skillMoveBallOffsetZ = offsetZ
+        controlled.model.setAction(action)
+        currentControlledAction = action
+
+        if (defender != null && defenderDistance < 3.1f && move != 4) {
+            // Le défenseur est pris à contre-pied pendant la feinte.
+            stunnedCpuSeconds[defender.matchPlayer.player.id] = if (move == 2) 0.82f else 0.62f
+            defender.matchPlayer.model.setAction(PlayerAction.TURN)
+        }
+
+        if (move == 4) {
+            // Le sombrero soulève réellement le ballon ; il quitte la possession jusqu'à sa retombée.
+            ballOwner = null
+            val flick = BallVector3(offsetX * 0.35f, 0f, -1f).normalized()
+            ballPhysics.kick(flick, 0.34f, 0.58f)
+        } else {
+            ballOwner = controlled
+            val touchDirection = BallVector3(offsetX, 0f, offsetZ).normalized()
+            val touchPower = when (move) {
+                1 -> 0.17f
+                2 -> 0.22f
+                else -> 0.25f
+            }
+            // Une touche courte contourne le pied d'appui au lieu d'expédier le ballon loin.
+            ballPhysics.kick(touchDirection, touchPower, 0.012f)
+        }
+
         skillMoveCooldown = 1.05f
         return true
+    }
+
+    private fun controlledSkillEffect(action: SkillAction): SkillEffect? {
+        val player = controlledPlayer?.player ?: return null
+        return PlayerSkills.getEffect(PlayerSkills.createProfile(player), action)
+    }
+
+    private fun applyControlledPower(action: SkillAction, base: Float): Float {
+        val effect = controlledSkillEffect(action) ?: return base
+        return (base * effect.powerMultiplier).coerceIn(0.10f, 1f)
+    }
+
+    private fun applyControlledAccuracy(horizontalAim: Float, action: SkillAction): Float {
+        val player = controlledPlayer?.player ?: return horizontalAim.coerceIn(-0.85f, 0.85f)
+        val profile = PlayerSkills.createProfile(player)
+        val effect = PlayerSkills.getEffect(profile, action)
+        val weakFoot = PlayerSkills.getWeakFootAccuracy(profile)
+        val quality = (effect.accuracyMultiplier * weakFoot).coerceIn(0.55f, 1.75f)
+        val dispersion = (1.15f - quality / 1.75f).coerceIn(0.04f, 0.48f)
+        val wobble = kotlin.math.sin(System.nanoTime() / 180_000_000.0).toFloat() * dispersion * 0.12f
+        return (horizontalAim + wobble).coerceIn(-0.85f, 0.85f)
+    }
+
+    private fun playControlledAction(action: PlayerAction, duration: Float) {
+        skillMoveAnimationAction = action
+        skillMoveAnimationRemaining = duration
+        skillMoveElapsed = 0f
+        controlledPlayer?.model?.setAction(action)
+        currentControlledAction = action
     }
 
     // -------------------------------------------------
@@ -568,6 +640,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         playerHomePositions.clear()
         aiKickCooldown = 0f
         tackleCooldown = 0f
+        skillMoveCooldown = 0f
+        ballOwner = null
+        stunnedCpuSeconds.clear()
 
         controlledPlayer = null
         controlledCollider = null
@@ -683,10 +758,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         ).coerceAtMost(1f)
 
         skillMoveAnimationRemaining = (skillMoveAnimationRemaining - deltaSeconds).coerceAtLeast(0f)
+        skillMoveElapsed += deltaSeconds
+        if (skillMoveAnimationRemaining <= 0f) {
+            skillMoveBallOffsetX = 0f
+            skillMoveBallOffsetZ = 0f
+        }
+        val profile = PlayerSkills.createProfile(player.player)
+        val speedRating = (0.88f + profile.speed / 650f).coerceIn(0.94f, 1.06f)
+        val speedStyle = if (PlayStyle.SPEED_BURST in profile.playStyles) 1.08f else 1f
         val action = when {
             skillMoveAnimationRemaining > 0f -> skillMoveAnimationAction
             inputLength < 0.08f -> PlayerAction.IDLE
             inputLength < 0.55f -> PlayerAction.WALK
+            inputLength > 0.86f -> PlayerAction.SPRINT
             else -> PlayerAction.RUN
         }
 
@@ -697,7 +781,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         if (inputLength > 0.01f) {
 
-            val speed = 7.2f * movementMultiplier * deltaSeconds
+            val speed = 7.2f * movementMultiplier * speedRating * speedStyle * deltaSeconds
 
             player.x = (
                 player.x +
@@ -711,12 +795,16 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 ).coerceIn(-50f, 50f)
         }
 
-        // Synchronisation avec les collisions du ballon.
-        collider.position = BallVector3(
-            player.x,
-            0.42f,
-            player.z
-        )
+        // La vitesse réelle du joueur sert aux contacts et au contrôle du ballon.
+        val previous = collider.position
+        collider.velocity = if (deltaSeconds > 0.0001f) {
+            BallVector3(
+                (player.x - previous.x) / deltaSeconds,
+                0f,
+                (player.z - previous.z) / deltaSeconds
+            )
+        } else BallVector3.ZERO
+        collider.position = BallVector3(player.x, 0.42f, player.z)
     }
 
     // -------------------------------------------------
@@ -734,6 +822,11 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         aiKickCooldown = (aiKickCooldown - dt).coerceAtLeast(0f)
         tackleCooldown = (tackleCooldown - dt).coerceAtLeast(0f)
         skillMoveCooldown = (skillMoveCooldown - dt).coerceAtLeast(0f)
+        val stunnedIterator = stunnedCpuSeconds.keys.toList()
+        stunnedIterator.forEach { id ->
+            val left = (stunnedCpuSeconds[id] ?: 0f) - dt
+            if (left <= 0f) stunnedCpuSeconds.remove(id) else stunnedCpuSeconds[id] = left
+        }
 
         val ball = ballPhysics.position
         val redPlayers = animatedPlayers.filter { it.matchPlayer.team == TeamSide.RED }
@@ -748,6 +841,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         fun moveCpu(entry: AnimatedPlayer, targetX: Float, targetZ: Float, speedLimit: Float) {
             val player = entry.matchPlayer
+            val collider = colliderByPlayerId[player.player.id]
+            if ((stunnedCpuSeconds[player.player.id] ?: 0f) > 0f) {
+                entry.matchPlayer.model.setAction(PlayerAction.TURN)
+                if (collider != null) collider.velocity = BallVector3.ZERO
+                return
+            }
+            val oldX = player.x
+            val oldZ = player.z
             val dx = targetX - player.x
             val dz = targetZ - player.z
             val distance = kotlin.math.sqrt(dx * dx + dz * dz)
@@ -757,13 +858,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 player.x = (player.x + dx / distance * step).coerceIn(-32f, 32f)
                 player.z = (player.z + dz / distance * step).coerceIn(-50f, 50f)
                 entry.matchPlayer.model.setAction(
-                    if (distance > 7f) PlayerAction.RUN else PlayerAction.WALK
+                    if (distance > 9f) PlayerAction.SPRINT else if (distance > 7f) PlayerAction.RUN else PlayerAction.WALK
                 )
             } else {
                 entry.matchPlayer.model.setAction(PlayerAction.IDLE)
             }
-            colliderByPlayerId[player.player.id]?.position =
-                BallVector3(player.x, 0.42f, player.z)
+            if (collider != null) {
+                collider.position = BallVector3(player.x, 0.42f, player.z)
+                collider.velocity = BallVector3(
+                    (player.x - oldX) / dt.coerceAtLeast(0.0001f),
+                    0f,
+                    (player.z - oldZ) / dt.coerceAtLeast(0.0001f)
+                )
+            }
         }
 
         // L'équipe rouge : un joueur presse, les autres protègent les espaces.
@@ -817,6 +924,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val aimX = (-ball.x / 30f).coerceIn(-0.45f, 0.45f)
                 val isShootingRange = ball.z > 27f
                 val direction = BallVector3(aimX, 0f, 1f).normalized()
+                ballOwner = null
                 ballPhysics.kick(
                     direction = direction,
                     power = if (isShootingRange) 0.78f else 0.46f,
@@ -1186,25 +1294,18 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     // COMMANDES DU BALLON
     // -------------------------------------------------
 
-    fun shootBall(horizontalAim: Float, power: Float) {
-        val direction = BallVector3(
-            horizontalAim.coerceIn(-0.85f, 0.85f),
-            0f,
-            -1f
-        ).normalized()
-
+    fun shootBall(horizontalAim: Float, power: Float, action: SkillAction = SkillAction.FINESSE_SHOT) {
+        ballOwner = null
+        playControlledAction(PlayerAction.SHOOT, 0.85f)
+        val accuracyAim = applyControlledAccuracy(horizontalAim, action)
+        val direction = createBallDirection(accuracyAim)
         ballPhysics.shoot(
             direction = direction,
-            power = power.coerceIn(0.25f, 1f),
-            lift = 0.12f
+            power = applyControlledPower(action, power).coerceIn(0.25f, 1f),
+            lift = if (action == SkillAction.POWER_SHOT) 0.08f else 0.12f
         )
     }
 
-    /**
-     * Trouve un coéquipier réellement disponible et oriente la passe vers lui.
-     * Le léger biais horizontal permet de conserver une intention directionnelle
-     * tout en évitant les passes systématiquement envoyées dans le vide.
-     */
     private fun createTeammatePassDirection(horizontalAim: Float, lead: Float): BallVector3 {
         val carrier = controlledPlayer ?: return createBallDirection(horizontalAim)
         val ball = ballPhysics.position
@@ -1226,75 +1327,78 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val dz = receiver.z - ball.z
         val distance = sqrt(dx * dx + dz * dz).coerceAtLeast(0.1f)
         val leadDistance = (distance * lead).coerceIn(0.4f, 5.5f)
-        val direction = BallVector3(
+        return BallVector3(
             dx + horizontalAim.coerceIn(-0.5f, 0.5f) * distance * 0.18f,
             0f,
             dz - leadDistance
         ).normalized()
-        return if (direction.length() < 0.01f) createBallDirection(horizontalAim) else direction
     }
 
     fun passBall(horizontalAim: Float, power: Float = 0.35f) {
-        val direction = createTeammatePassDirection(horizontalAim, 0.035f)
-        ballPhysics.pass(
-            direction = direction,
-            power = power.coerceIn(0.15f, 0.65f)
-        )
+        ballOwner = null
+        playControlledAction(PlayerAction.FIRST_TOUCH, 0.38f)
+        val aim = applyControlledAccuracy(horizontalAim, SkillAction.QUICK_CONTROL)
+        val direction = createTeammatePassDirection(aim, 0.035f)
+        ballPhysics.pass(direction, applyControlledPower(SkillAction.QUICK_CONTROL, power).coerceIn(0.15f, 0.65f))
     }
 
     fun throughPassBall(horizontalAim: Float, power: Float = 0.55f) {
-        val direction = createTeammatePassDirection(horizontalAim, 0.18f)
-        ballPhysics.throughPass(
-            direction = direction,
-            power = power.coerceIn(0.30f, 0.80f)
-        )
+        ballOwner = null
+        playControlledAction(PlayerAction.FIRST_TOUCH, 0.38f)
+        val aim = applyControlledAccuracy(horizontalAim, SkillAction.THROUGH_PASS)
+        val direction = createTeammatePassDirection(aim, 0.18f)
+        ballPhysics.throughPass(direction, applyControlledPower(SkillAction.THROUGH_PASS, power).coerceIn(0.30f, 0.80f))
     }
 
     fun longPassBall(horizontalAim: Float, power: Float = 0.72f) {
-        val direction = createTeammatePassDirection(horizontalAim, 0.08f)
+        ballOwner = null
+        playControlledAction(PlayerAction.SHOOT, 0.62f)
+        val aim = applyControlledAccuracy(horizontalAim, SkillAction.LONG_PASS)
+        val direction = createTeammatePassDirection(aim, 0.08f)
         ballPhysics.kick(
             direction = direction,
-            power = power.coerceIn(0.45f, 0.90f),
+            power = applyControlledPower(SkillAction.LONG_PASS, power).coerceIn(0.45f, 0.90f),
             lift = 0.30f
         )
     }
 
     fun crossBall(side: Float, power: Float = 0.68f) {
-        val direction = createBallDirection(
-            horizontalAim = side.coerceIn(-0.85f, 0.85f)
-        )
-
+        ballOwner = null
+        playControlledAction(PlayerAction.SHOOT, 0.62f)
+        val aim = applyControlledAccuracy(side, SkillAction.LONG_PASS)
+        val direction = createBallDirection(aim)
         ballPhysics.kick(
             direction = direction,
-            power = power.coerceIn(0.40f, 0.85f),
+            power = applyControlledPower(SkillAction.LONG_PASS, power).coerceIn(0.40f, 0.85f),
             lift = 0.42f
         )
     }
 
     fun placedShotBall(horizontalAim: Float, power: Float = 0.62f) {
-        val direction = createBallDirection(horizontalAim)
-
+        ballOwner = null
+        playControlledAction(PlayerAction.SHOOT, 0.85f)
+        val aim = applyControlledAccuracy(horizontalAim, SkillAction.FINESSE_SHOT)
+        val direction = createBallDirection(aim)
+        val profile = controlledPlayer?.player?.let { PlayerSkills.createProfile(it) }
+        val curve = if (profile?.playStyles?.contains(PlayStyle.FINESSE_SHOT) == true) 5.2f else 3.5f
         ballPhysics.curveShoot(
             direction = direction,
-            power = power.coerceIn(0.35f, 0.80f),
-            curve = 3.5f,
+            power = applyControlledPower(SkillAction.FINESSE_SHOT, power).coerceIn(0.35f, 0.80f),
+            curve = curve,
             lift = 0.12f
         )
     }
 
     fun powerShotBall(horizontalAim: Float, power: Float = 1f) {
-        shootBall(horizontalAim, power.coerceIn(0.70f, 1f))
+        shootBall(horizontalAim, applyControlledPower(SkillAction.POWER_SHOT, power).coerceIn(0.70f, 1f), SkillAction.POWER_SHOT)
     }
 
     private fun createBallDirection(horizontalAim: Float): BallVector3 {
-        return BallVector3(
-            horizontalAim.coerceIn(-0.85f, 0.85f),
-            0f,
-            -1f
-        ).normalized()
+        return BallVector3(horizontalAim.coerceIn(-0.85f, 0.85f), 0f, -1f).normalized()
     }
 
     private fun updateBall(deltaSeconds: Float) {
+        updateBallPossession(deltaSeconds)
 
         val events = ballPhysics.update(
             deltaSeconds = deltaSeconds,
@@ -1305,8 +1409,63 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val goalsScored = events.filter { it.type == BallEventType.GOAL }
         goalsScored.forEach { event -> onGoal?.invoke(event) }
         if (goalsScored.isNotEmpty()) {
+            ballOwner = null
             ballPhysics.reset(BallVector3(0f, 0.12f, 0f))
         }
+    }
+
+    /** Acquiert puis maintient le ballon près du pied avec une touche adaptée aux statistiques. */
+    private fun updateBallPossession(deltaSeconds: Float) {
+        val ball = ballPhysics.position
+        if (ballOwner == null && ball.y < 1.15f && ballPhysics.velocity.length() < 5.8f) {
+            val candidates = animatedPlayers.filter {
+                it.matchPlayer === controlledPlayer ||
+                    (it.matchPlayer.team == TeamSide.RED && it.matchPlayer.player.position != PlayerPosition.GOALKEEPER)
+            }
+            val nearest = candidates.minByOrNull {
+                val dx = it.matchPlayer.x - ball.x
+                val dz = it.matchPlayer.z - ball.z
+                dx * dx + dz * dz
+            }
+            if (nearest != null) {
+                val dx = nearest.matchPlayer.x - ball.x
+                val dz = nearest.matchPlayer.z - ball.z
+                if (dx * dx + dz * dz < 1.75f) {
+                    ballOwner = nearest.matchPlayer
+                    nearest.matchPlayer.model.setAction(PlayerAction.FIRST_TOUCH)
+                    if (nearest.matchPlayer === controlledPlayer) {
+                        playControlledAction(PlayerAction.FIRST_TOUCH, 0.40f)
+                    }
+                }
+            }
+        }
+
+        val owner = ballOwner ?: return
+        val controlled = owner === controlledPlayer
+        val inputLength = sqrt(movementInputX * movementInputX + movementInputY * movementInputY)
+        val direction = if (controlled && inputLength > 0.08f) {
+            BallVector3(movementInputX / inputLength, 0f, -movementInputY / inputLength)
+        } else {
+            BallVector3(0f, 0f, if (owner.team == TeamSide.BLUE) -1f else 1f)
+        }
+        val profile = PlayerSkills.createProfile(owner.player)
+        val controlAction = if (controlled && inputLength > 0.08f) {
+            SkillAction.TECHNICAL_DRIBBLE
+        } else {
+            SkillAction.QUICK_CONTROL
+        }
+        val effect = PlayerSkills.getEffect(profile, controlAction)
+        val touchDistance = (0.82f - (effect.controlMultiplier - 1f) * 0.10f).coerceIn(0.58f, 0.86f)
+        val moveOffsetX = if (controlled && skillMoveAnimationRemaining > 0f) skillMoveBallOffsetX else 0f
+        val moveOffsetZ = if (controlled && skillMoveAnimationRemaining > 0f) skillMoveBallOffsetZ else 0f
+        val target = BallVector3(
+            owner.x + direction.x * touchDistance + moveOffsetX,
+            ballPhysics.config.radius,
+            owner.z + direction.z * touchDistance + moveOffsetZ
+        )
+        val collider = colliderByPlayerId[owner.player.id]
+        val inheritedVelocity = collider?.velocity ?: BallVector3.ZERO
+        ballPhysics.control(target, inheritedVelocity * 0.82f)
     }
 
     // -------------------------------------------------
