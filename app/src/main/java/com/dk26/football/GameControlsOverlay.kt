@@ -56,7 +56,6 @@ class GameControlsOverlay(context: Context, listener: GameCommandListener) : Fra
         addRow("PASSEMENT" to GameCommand.SKILL_STEP_OVER, "ROULETTE" to GameCommand.SKILL_ROULETTE)
         addRow("ELASTICO" to GameCommand.SKILL_ELASTICO, "SOMBRERO" to GameCommand.SKILL_RAINBOW)
         addRow("BALL ROLL" to GameCommand.SKILL_BALL_ROLL, "TALON-TALON" to GameCommand.SKILL_HEEL_TO_HEEL)
-        addRow("DRAG BACK" to GameCommand.SKILL_DRAG_BACK, "—" to GameCommand.SKILL_DRAG_BACK)
         addRow("PRESSING" to GameCommand.PRESSING_ON, "STOP PRESS" to GameCommand.PRESSING_OFF)
         addRow("DÉFENSIF" to GameCommand.PLAN_DEFENSIVE, "ÉQUILIBRÉ" to GameCommand.PLAN_BALANCED)
         addRow("OFFENSIF" to GameCommand.PLAN_ATTACKING, "CHANGER JOUEUR" to GameCommand.SWITCH_PLAYER)
