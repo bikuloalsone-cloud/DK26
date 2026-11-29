@@ -115,11 +115,13 @@ class PlayerAnimationControllerTest {
         val controller = PlayerAnimationController()
         controller.setAction(PlayerAction.HEADER)
 
-        val pose = controller.update(
-            deltaSeconds = 0.24f,
+        var pose = controller.update(
+            deltaSeconds = 0.10f,
             movementSpeed = 1f,
             direction = 0.45f
         )
+        pose = controller.update(0.10f, 1f, 0.45f)
+        pose = controller.update(0.10f, 1f, 0.45f)
 
         assertTrue("La tête doit provoquer une impulsion verticale", pose.torso.offsetY > 0.15f)
         assertTrue("Le buste doit accompagner le contact aérien", pose.torso.rotationX < -0.25f)
