@@ -33,7 +33,8 @@ enum class PlayerAction {
     THROW_IN,
     BALL_ROLL,
     HEEL_TO_HEEL,
-    DRAG_BACK
+    DRAG_BACK,
+    HEADER
 }
 
 data class JointTransform(
@@ -88,7 +89,8 @@ class PlayerAnimationController {
                 PlayerAction.THROW_IN,
                 PlayerAction.BALL_ROLL,
                 PlayerAction.HEEL_TO_HEEL,
-                PlayerAction.DRAG_BACK
+                PlayerAction.DRAG_BACK,
+                PlayerAction.HEADER
             )) {
                 phase = 0f
             }
@@ -136,6 +138,7 @@ class PlayerAnimationController {
             PlayerAction.BALL_ROLL -> 8.8f
             PlayerAction.HEEL_TO_HEEL -> 8.0f
             PlayerAction.DRAG_BACK -> 6.2f
+            PlayerAction.HEADER -> 5.8f
         }
 
         val activity = when (currentAction) {
@@ -524,6 +527,19 @@ class PlayerAnimationController {
                 torsoTurn = turnDirection * 0.30f
                 defensiveLean = 0.12f
             }
+
+            PlayerAction.HEADER -> {
+                val progress = (actionTime / 0.68f).coerceIn(0f, 1f)
+                val jump = sin(progress * PI).toFloat()
+                val contact = if (progress in 0.32f..0.70f) 1f else 0f
+                leftLeg = -0.16f - jump * 0.26f
+                rightLeg = -0.10f + jump * 0.18f
+                leftArm = -0.62f - jump * 0.12f
+                rightArm = -0.62f - jump * 0.12f
+                torsoLean = -0.24f - contact * 0.20f
+                torsoTurn = turnDirection * 0.22f
+                jumpHeight = jump * 0.34f
+            }
         }
 
         val breathing = if (currentAction == PlayerAction.IDLE) {
@@ -550,6 +566,7 @@ class PlayerAnimationController {
             PlayerAction.BALL_ROLL -> turnDirection * 0.30f
             PlayerAction.HEEL_TO_HEEL -> turnDirection * 0.14f
             PlayerAction.DRAG_BACK -> turnDirection * 0.26f
+            PlayerAction.HEADER -> turnDirection * 0.18f
             else -> 0f
         }
 
