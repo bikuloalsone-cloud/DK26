@@ -1763,9 +1763,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private fun updateBallPossession(deltaSeconds: Float) {
         val ball = ballPhysics.position
         if (ballOwner == null && ball.y < 1.15f && ballPhysics.velocity.length() < 5.8f) {
+            // Tous les joueurs de champ peuvent recevoir une passe, pas seulement le joueur contrôlé.
             val candidates = animatedPlayers.filter {
-                it.matchPlayer === controlledPlayer ||
-                    (it.matchPlayer.team == TeamSide.RED && it.matchPlayer.player.position != PlayerPosition.GOALKEEPER)
+                it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
             }
             val nearest = candidates.minByOrNull {
                 val dx = it.matchPlayer.x - ball.x
@@ -1778,7 +1778,17 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 if (dx * dx + dz * dz < 1.75f) {
                     ballOwner = nearest.matchPlayer
                     nearest.matchPlayer.model.setAction(PlayerAction.FIRST_TOUCH)
-                    if (nearest.matchPlayer === controlledPlayer) {
+                    if (nearest.matchPlayer.team == TeamSide.BLUE && nearest.matchPlayer !== controlledPlayer) {
+                        // Le receveur devient immédiatement le joueur commandé, comme après une passe réussie.
+                        controlledPlayer = nearest.matchPlayer
+                        controlledCollider = colliderByPlayerId[nearest.matchPlayer.player.id]
+                        currentControlledAction = PlayerAction.FIRST_TOUCH
+                        controlledVelocityX = 0f
+                        controlledVelocityZ = 0f
+                        movementInputX = 0f
+                        movementInputY = 0f
+                        playControlledAction(PlayerAction.FIRST_TOUCH, 0.40f)
+                    } else if (nearest.matchPlayer === controlledPlayer) {
                         playControlledAction(PlayerAction.FIRST_TOUCH, 0.40f)
                     } else if (nearest.matchPlayer.team == TeamSide.RED) {
                         // Bascule automatiquement sur le joueur bleu le mieux placé en défense.
@@ -1796,6 +1806,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                             controlledPlayer = defender.matchPlayer
                             controlledCollider = colliderByPlayerId[defender.matchPlayer.player.id]
                             currentControlledAction = null
+                            controlledVelocityX = 0f
+                            controlledVelocityZ = 0f
                             movementInputX = 0f
                             movementInputY = 0f
                         }
