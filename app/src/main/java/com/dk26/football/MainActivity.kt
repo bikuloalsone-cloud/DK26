@@ -153,9 +153,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var redSeatVertexCount = 0
     private var ballBuffer = 0
     private var ballVertexCount = 0
+    private var shadowBuffer = 0
+    private var shadowVertexCount = 0
+    private val shadowModelMatrix = FloatArray(16)
+    private val shadowMvpMatrix = FloatArray(16)
 
     private val ballPhysics = BallPhysics()
     private val ballColor = floatArrayOf(0.96f, 0.96f, 0.91f, 1f)
+    private val shadowColor = floatArrayOf(0.008f, 0.018f, 0.012f, 0.30f)
     private val ballModelMatrix = FloatArray(16)
     private val ballMvpMatrix = FloatArray(16)
 
@@ -508,6 +513,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         ballVertexCount = ballVertices.size / 3
         ballBuffer = uploadStaticGeometry(ballVertices)
 
+        val shadowVertices = buildShadowDisk()
+        shadowVertexCount = shadowVertices.size / 3
+        shadowBuffer = uploadStaticGeometry(shadowVertices)
+
         ballPhysics.reset(BallVector3(0f, 0.12f, 0f))
 
         lastFrameNanos = System.nanoTime()
@@ -605,6 +614,20 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             GLES20.GL_TRIANGLES,
             redSeatColor
         )
+
+        // Ombres transparentes pour ancrer les joueurs et le ballon dans le terrain.
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glDepthMask(false)
+        for (entry in animatedPlayers) {
+            val action = entry.matchPlayer.model.animationController.getCurrentAction()
+            val stretch = if (action == PlayerAction.SPRINT) 0.66f else if (action == PlayerAction.RUN) 0.58f else 0.48f
+            drawShadow(entry.matchPlayer.x, entry.matchPlayer.z, 0.30f, stretch)
+        }
+        val ballPositionForShadow = ballPhysics.position
+        drawShadow(ballPositionForShadow.x, ballPositionForShadow.z, 0.15f, 0.18f)
+        GLES20.glDepthMask(true)
+        GLES20.glDisable(GLES20.GL_BLEND)
 
         for (batch in playerBatches) {
             drawStaticBuffer(
@@ -1535,6 +1558,37 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         return output.toArray()
+    }
+
+    private fun buildShadowDisk(): FloatArray {
+        val vertices = FloatArrayBuilder(40 * 9)
+        val segments = 40
+        for (i in 0 until segments) {
+            val a1 = 2.0 * Math.PI * i / segments
+            val a2 = 2.0 * Math.PI * (i + 1) / segments
+            vertices.add(
+                0f, 0f, 0f,
+                cos(a1).toFloat(), 0f, sin(a1).toFloat(),
+                cos(a2).toFloat(), 0f, sin(a2).toFloat()
+            )
+        }
+        return vertices.toArray()
+    }
+
+    private fun drawShadow(x: Float, z: Float, radiusX: Float, radiusZ: Float) {
+        if (shadowBuffer == 0 || shadowVertexCount == 0) return
+        Matrix.setIdentityM(shadowModelMatrix, 0)
+        Matrix.translateM(shadowModelMatrix, 0, x, 0.038f, z)
+        Matrix.scaleM(shadowModelMatrix, 0, radiusX, 1f, radiusZ)
+        Matrix.multiplyMM(shadowMvpMatrix, 0, viewProjection, 0, shadowModelMatrix, 0)
+
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, shadowBuffer)
+        GLES20.glEnableVertexAttribArray(positionHandle)
+        GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, 0)
+        GLES20.glUniformMatrix4fv(matrixHandle, 1, false, shadowMvpMatrix, 0)
+        GLES20.glUniform4fv(colorHandle, 1, shadowColor, 0)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, shadowVertexCount)
+        GLES20.glDisableVertexAttribArray(positionHandle)
     }
 
     private fun drawBall() {
