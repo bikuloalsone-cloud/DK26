@@ -443,6 +443,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             2 -> 3
             3 -> 4
             4 -> 5
+            5 -> 2
+            6 -> 3
+            7 -> 2
             else -> return false
         }
         if (!PlayerSkills.canPerformSkillMove(profile, requiredLevel)) return false
@@ -451,7 +454,15 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         if (ballDx * ballDx + ballDz * ballDz > 5.76f || ballPhysics.position.y > 1.25f) return false
 
         val currentStamina = staminaByPlayerId[controlled.player.id] ?: profile.physical.toFloat()
-        val skillCost = when (move) { 1 -> 3.0f; 2 -> 5.0f; 3 -> 5.5f; else -> 7.0f }
+        val skillCost = when (move) {
+            1 -> 3.0f
+            2 -> 5.0f
+            3 -> 5.5f
+            4 -> 7.0f
+            5 -> 3.5f
+            6 -> 5.0f
+            else -> 3.5f
+        }
         if (currentStamina < skillCost) return false
         staminaByPlayerId[controlled.player.id] = currentStamina - skillCost
 
@@ -522,10 +533,25 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 offsetX = -escapeSide * 0.72f
                 offsetZ = 0.58f
             }
-            else -> {
+            4 -> {
                 action = PlayerAction.RAINBOW_FLICK
                 offsetX = escapeSide * 0.12f
                 offsetZ = 0.62f
+            }
+            5 -> {
+                action = PlayerAction.BALL_ROLL
+                offsetX = escapeSide * 0.82f
+                offsetZ = 0.18f
+            }
+            6 -> {
+                action = PlayerAction.HEEL_TO_HEEL
+                offsetX = -escapeSide * 0.14f
+                offsetZ = 1.05f
+            }
+            else -> {
+                action = PlayerAction.DRAG_BACK
+                offsetX = escapeSide * 0.54f
+                offsetZ = -0.48f
             }
         }
 
@@ -534,7 +560,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             1 -> 0.68f
             2 -> 0.82f
             3 -> 0.56f
-            else -> 0.88f
+            4 -> 0.88f
+            5 -> 0.62f
+            6 -> 0.72f
+            else -> 0.60f
         }
         skillMoveElapsed = 0f
         skillMoveBallOffsetX = offsetX
@@ -547,7 +576,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val baseStun = when (move) {
                 1 -> 0.48f
                 2 -> 0.68f
-                else -> 0.60f
+                3 -> 0.60f
+                5 -> 0.56f
+                6 -> 0.50f
+                else -> 0.52f
             }
             val defenderRecovery = (
                 defender.matchPlayer.player.attributes.agility +
@@ -567,7 +599,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             1 -> 0.18f
             2 -> 0.25f
             3 -> 0.22f
-            else -> 0.10f
+            4 -> 0.10f
+            5 -> 0.24f
+            6 -> 0.20f
+            else -> 0.19f
         }
         controlled.x = (controlled.x + offsetX * bodyShift).coerceIn(-32f, 32f)
         controlled.z = (controlled.z + offsetZ * bodyShift).coerceIn(-50f, 50f)
@@ -589,6 +624,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val touchPower = when (move) {
                 1 -> 0.17f
                 2 -> 0.22f
+                5 -> 0.20f
+                6 -> 0.29f
+                7 -> 0.16f
                 else -> 0.25f
             }
             // Une touche courte contourne le pied d'appui au lieu d'expédier le ballon loin.
