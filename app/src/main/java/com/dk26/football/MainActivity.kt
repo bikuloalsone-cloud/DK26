@@ -169,6 +169,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val playerHomePositions = HashMap<String, Pair<Float, Float>>()
     private var aiKickCooldown = 0f
     private var tackleCooldown = 0f
+    private var skillMoveCooldown = 0f
 
     private var pitchLightCount = 0
     private var pitchDarkCount = 0
@@ -303,6 +304,65 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         ballPhysics.kick(clearance, if (slide) 0.48f else 0.36f, 0.025f)
         controlled.model.setAction(PlayerAction.DEFEND)
         opponent.matchPlayer.model.setAction(PlayerAction.TURN)
+        return true
+    }
+
+    /** Geste technique contextuel : la réussite dépend du niveau de gestes et de la proximité du ballon. */
+    fun performSkillMove(move: Int): Boolean {
+        if (skillMoveCooldown > 0f) return false
+        val controlled = controlledPlayer ?: return false
+        val profile = PlayerSkills.createProfile(controlled.player)
+        val requiredLevel = when (move) {
+            1 -> 1 // passement de jambes
+            2 -> 3 // roulette
+            3 -> 4 // elastico
+            4 -> 5 // sombrero
+            else -> return false
+        }
+        if (!PlayerSkills.canPerformSkillMove(profile, requiredLevel)) return false
+
+        val ballDx = ballPhysics.position.x - controlled.x
+        val ballDz = ballPhysics.position.z - controlled.z
+        if (ballDx * ballDx + ballDz * ballDz > 5.76f || ballPhysics.position.y > 1.25f) return false
+
+        val defender = animatedPlayers
+            .filter { it.matchPlayer.team == TeamSide.RED }
+            .minByOrNull {
+                val dx = it.matchPlayer.x - controlled.x
+                val dz = it.matchPlayer.z - controlled.z
+                dx * dx + dz * dz
+            }
+        val escapeSide = if (defender != null && defender.matchPlayer.x < controlled.x) 1f else -1f
+        val forwardZ = -1f
+        val direction: BallVector3
+        val power: Float
+        val lift: Float
+        when (move) {
+            1 -> {
+                direction = BallVector3(escapeSide * 0.72f, 0f, forwardZ).normalized()
+                power = 0.18f
+                lift = 0.015f
+            }
+            2 -> {
+                direction = BallVector3(escapeSide, 0f, forwardZ * 0.55f).normalized()
+                power = 0.24f
+                lift = 0.02f
+            }
+            3 -> {
+                direction = BallVector3(-escapeSide * 0.88f, 0f, forwardZ).normalized()
+                power = 0.27f
+                lift = 0.025f
+            }
+            else -> {
+                direction = BallVector3(escapeSide * 0.18f, 0f, forwardZ).normalized()
+                power = 0.34f
+                lift = 0.58f
+            }
+        }
+        ballPhysics.kick(direction, power, lift)
+        controlled.model.setAction(if (move == 4) PlayerAction.JUMP else PlayerAction.DRIBBLE)
+        defender?.matchPlayer?.model?.setAction(PlayerAction.TURN)
+        skillMoveCooldown = 1.05f
         return true
     }
 
@@ -666,6 +726,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         if (dt <= 0f) return
         aiKickCooldown = (aiKickCooldown - dt).coerceAtLeast(0f)
         tackleCooldown = (tackleCooldown - dt).coerceAtLeast(0f)
+        skillMoveCooldown = (skillMoveCooldown - dt).coerceAtLeast(0f)
 
         val ball = ballPhysics.position
         val redPlayers = animatedPlayers.filter { it.matchPlayer.team == TeamSide.RED }
