@@ -328,9 +328,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             ((staminaByPlayerId[controlled.player.id] ?: maxStamina) - if (slide) 7.5f else 4.0f).coerceAtLeast(0f)
         val tackleRating = if (slide) attributes.slidingTackle else attributes.standingTackle
         val tackleEffect = controlledSkillEffect(SkillAction.POWER_TACKLE)
-        val styleBonus = if (PlayStyle.POWER_TACKLE in controlled.player.playStyles) 0.10f else 0f
-        val tackleQuality = (0.55f + tackleRating / 250f + styleBonus +
-            ((tackleEffect?.accuracyMultiplier ?: 1f) - 1f) * 0.10f).coerceIn(0.52f, 0.96f)
+        val interceptionEffect = controlledSkillEffect(SkillAction.INTERCEPTION)
+        val styleBonus = (if (PlayStyle.POWER_TACKLE in controlled.player.playStyles) 0.10f else 0f) +
+            (if (PlayStyle.INTERCEPTOR in controlled.player.playStyles) 0.08f else 0f)
+        val tackleQuality = (0.52f + tackleRating / 270f + styleBonus +
+            ((tackleEffect?.accuracyMultiplier ?: 1f) - 1f) * 0.08f +
+            ((interceptionEffect?.accuracyMultiplier ?: 1f) - 1f) * 0.08f).coerceIn(0.52f, 0.97f)
         val reach = (if (slide) 3.25f else 2.25f) + tackleRating / 100f * 0.90f
         val ballReach = if (slide) 3.2f else 2.0f
         tackleCooldown = if (slide) 1.35f else 0.85f
@@ -481,8 +484,15 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private fun applyControlledAccuracy(horizontalAim: Float, action: SkillAction): Float {
         val player = controlledPlayer?.player ?: return horizontalAim.coerceIn(-0.85f, 0.85f)
         val profile = PlayerSkills.createProfile(player)
-        val effect = PlayerSkills.getEffect(profile, action)
-        val weakFoot = PlayerSkills.getWeakFootAccuracy(profile)
+        val effect = controlledSkillEffect(action) ?: PlayerSkills.getEffect(profile, action)
+        val ballSide = ballPhysics.position.x - controlledPlayer!!.x
+        val ballIsOnLeft = if (controlledPlayer!!.team == TeamSide.BLUE) ballSide < -0.06f else ballSide > 0.06f
+        val usesWeakFoot = when (player.preferredFoot) {
+            PreferredFoot.BOTH -> false
+            PreferredFoot.RIGHT -> ballIsOnLeft
+            PreferredFoot.LEFT -> !ballIsOnLeft
+        }
+        val weakFoot = if (usesWeakFoot) PlayerSkills.getWeakFootAccuracy(profile) else 1f
         val quality = (effect.accuracyMultiplier * weakFoot).coerceIn(0.55f, 1.75f)
         val dispersion = (1.15f - quality / 1.75f).coerceIn(0.04f, 0.48f)
         val wobble = kotlin.math.sin(System.nanoTime() / 180_000_000.0).toFloat() * dispersion * 0.12f
@@ -856,7 +866,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             skillMoveBallOffsetZ = 0f
         }
         val profile = PlayerSkills.createProfile(player.player)
-        val maxStamina = profile.physical.coerceIn(1, 99).toFloat()
+        val maxStamina = player.player.attributes.stamina.coerceIn(1, 99).toFloat()
         val currentStamina = staminaByPlayerId[player.player.id] ?: maxStamina
         val sprintIntent = inputLength > 0.86f && skillMoveAnimationRemaining <= 0f
         val staminaChange = if (sprintIntent) -8.5f else if (inputLength > 0.08f) -2.2f else 4.8f
