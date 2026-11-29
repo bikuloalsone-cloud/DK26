@@ -191,6 +191,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var cameraInitialized = false
     private val stunnedCpuSeconds = HashMap<String, Float>()
     private val goalkeeperDiveSeconds = HashMap<String, Float>()
+    private val staminaByPlayerId = HashMap<String, Float>()
     private var developmentBonuses: Map<String, Map<SkillAction, Int>> = emptyMap()
 
     private var pitchLightCount = 0
@@ -322,6 +323,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val ballDz = opponent.matchPlayer.z - ballPhysics.position.z
         val ballDistance = kotlin.math.sqrt(ballDx * ballDx + ballDz * ballDz)
         val attributes = controlled.player.attributes
+        val maxStamina = attributes.stamina.coerceIn(1, 99).toFloat()
+        staminaByPlayerId[controlled.player.id] =
+            ((staminaByPlayerId[controlled.player.id] ?: maxStamina) - if (slide) 7.5f else 4.0f).coerceAtLeast(0f)
         val tackleRating = if (slide) attributes.slidingTackle else attributes.standingTackle
         val tackleEffect = controlledSkillEffect(SkillAction.POWER_TACKLE)
         val styleBonus = if (PlayStyle.POWER_TACKLE in controlled.player.playStyles) 0.10f else 0f
@@ -368,6 +372,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             else -> return false
         }
         if (!PlayerSkills.canPerformSkillMove(profile, requiredLevel)) return false
+        val currentStamina = staminaByPlayerId[controlled.player.id] ?: profile.physical.toFloat()
+        val skillCost = when (move) { 1 -> 3.0f; 2 -> 5.0f; 3 -> 5.5f; else -> 7.0f }
+        if (currentStamina < skillCost) return false
+        staminaByPlayerId[controlled.player.id] = currentStamina - skillCost
 
         val ballDx = ballPhysics.position.x - controlled.x
         val ballDz = ballPhysics.position.z - controlled.z
@@ -724,6 +732,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         ballOwner = null
         stunnedCpuSeconds.clear()
         goalkeeperDiveSeconds.clear()
+        staminaByPlayerId.clear()
 
         controlledPlayer = null
         controlledCollider = null
@@ -773,6 +782,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 playerColliders.add(collider)
                 colliderByPlayerId[matchPlayer.player.id] = collider
                 playerHomePositions[matchPlayer.player.id] = matchPlayer.x to matchPlayer.z
+                staminaByPlayerId[matchPlayer.player.id] =
+                    matchPlayer.player.attributes.stamina.coerceIn(1, 99).toFloat()
 
                 // Le meilleur joueur de champ disponible est contrôlé au coup d'envoi.
                 if (matchPlayer === blueStarter) {
@@ -845,13 +856,26 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             skillMoveBallOffsetZ = 0f
         }
         val profile = PlayerSkills.createProfile(player.player)
-        val speedRating = (0.88f + profile.speed / 650f).coerceIn(0.94f, 1.06f)
-        val speedStyle = if (inputLength > 0.86f && PlayStyle.SPEED_BURST in profile.playStyles) 1.08f else 1f
+        val maxStamina = profile.physical.coerceIn(1, 99).toFloat()
+        val currentStamina = staminaByPlayerId[player.player.id] ?: maxStamina
+        val sprintIntent = inputLength > 0.86f && skillMoveAnimationRemaining <= 0f
+        val staminaChange = if (sprintIntent) -8.5f else if (inputLength > 0.08f) -2.2f else 4.8f
+        val stamina = (currentStamina + staminaChange * deltaSeconds).coerceIn(0f, maxStamina)
+        staminaByPlayerId[player.player.id] = stamina
+        val staminaRatio = stamina / maxStamina.coerceAtLeast(1f)
+        val fatigueMultiplier = when {
+            staminaRatio < 0.12f -> 0.72f
+            staminaRatio < 0.30f -> 0.84f
+            staminaRatio < 0.50f -> 0.93f
+            else -> 1f
+        }
+        val speedRating = (0.88f + profile.speed / 650f).coerceIn(0.94f, 1.06f) * fatigueMultiplier
+        val speedStyle = if (sprintIntent && staminaRatio > 0.12f && PlayStyle.SPEED_BURST in profile.playStyles) 1.08f else 1f
         val action = when {
             skillMoveAnimationRemaining > 0f -> skillMoveAnimationAction
             inputLength < 0.08f -> PlayerAction.IDLE
             inputLength < 0.55f -> PlayerAction.WALK
-            inputLength > 0.86f -> PlayerAction.SPRINT
+            sprintIntent && staminaRatio > 0.12f -> PlayerAction.SPRINT
             else -> PlayerAction.RUN
         }
 
@@ -938,7 +962,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val dx = targetX - player.x
             val dz = targetZ - player.z
             val distance = kotlin.math.sqrt(dx * dx + dz * dz)
-            val maxStep = speedLimit * MatchTeamSetup.aiIntensity() * dt
+            val maxStamina = player.player.attributes.stamina.coerceIn(1, 99).toFloat()
+            val currentStamina = staminaByPlayerId[player.player.id] ?: maxStamina
+            val staminaDelta = if (distance > 7f) -2.8f else 3.2f
+            val stamina = (currentStamina + staminaDelta * dt).coerceIn(0f, maxStamina)
+            staminaByPlayerId[player.player.id] = stamina
+            val staminaRatio = stamina / maxStamina.coerceAtLeast(1f)
+            val fatigue = if (staminaRatio < 0.15f) 0.76f else if (staminaRatio < 0.35f) 0.88f else 1f
+            val maxStep = speedLimit * MatchTeamSetup.aiIntensity() * fatigue * dt
             if (distance > 0.08f) {
                 val step = distance.coerceAtMost(maxStep)
                 player.x = (player.x + dx / distance * step).coerceIn(-32f, 32f)
@@ -1485,7 +1516,22 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         ballOwner = null
         playControlledAction(PlayerAction.SHOOT, 0.62f)
         val aim = applyControlledAccuracy(side, SkillAction.LONG_PASS)
-        val direction = createBallDirection(aim)
+        val carrier = controlledPlayer
+        val ball = ballPhysics.position
+        val receiver = if (carrier == null) null else animatedPlayers
+            .filter { it.matchPlayer.team == TeamSide.BLUE && it.matchPlayer !== carrier }
+            .filter { it.matchPlayer.z - ball.z > 2f }
+            .minByOrNull {
+                val dx = it.matchPlayer.x - ball.x
+                val dz = it.matchPlayer.z - ball.z
+                val distance = sqrt(dx * dx + dz * dz)
+                distance + kotlin.math.abs(dx - aim * 9f) * 0.24f
+            }
+        val direction = if (receiver != null) {
+            val dx = receiver.matchPlayer.x - ball.x
+            val dz = receiver.matchPlayer.z - ball.z
+            BallVector3(dx + aim * 1.4f, 0f, dz + 1.8f).normalized()
+        } else createBallDirection(aim)
         ballPhysics.kick(
             direction = direction,
             power = applyControlledPower(SkillAction.LONG_PASS, power).coerceIn(0.40f, 0.85f),
