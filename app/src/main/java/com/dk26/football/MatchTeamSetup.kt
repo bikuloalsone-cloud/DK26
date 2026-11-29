@@ -51,7 +51,7 @@ object MatchTeamSetup {
         "5-3-2" to listOf(
             Slot(1,PlayerPosition.GOALKEEPER,0f,-47f),
             Slot(2,PlayerPosition.RIGHT_BACK,26f,-34f), Slot(4,PlayerPosition.CENTRE_BACK,13f,-37f),
-            Slot(5,PlayerPosition.CENTRE_BACK,0f,-38f), Slot(6,PlayerPosition.CENTRE_BACK,-13f,-37f),
+            Slot(5,PlayerPosition.CENTRE_BACK,0f,-38f), Slot(15,PlayerPosition.CENTRE_BACK,-13f,-37f),
             Slot(3,PlayerPosition.LEFT_BACK,-26f,-34f),
             Slot(8,PlayerPosition.CENTRAL_MIDFIELDER,-16f,-7f),
             Slot(6,PlayerPosition.DEFENSIVE_MIDFIELDER,0f,-18f),
