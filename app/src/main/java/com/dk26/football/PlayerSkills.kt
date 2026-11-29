@@ -111,121 +111,74 @@ object PlayerSkills {
         profile: PlayerSkillProfile,
         action: SkillAction
     ): SkillEffect {
-
         val style = playStyleFor(action)
+        val hasPlayStyle = style != null && style in profile.playStyles
 
-        val hasPlayStyle = style != null &&
-            style in profile.playStyles
-
-        val powerBonus = if (hasPlayStyle) 1.12f else 1f
-        val accuracyBonus = if (hasPlayStyle) 1.10f else 1f
-        val speedBonus = if (hasPlayStyle) 1.08f else 1f
-        val controlBonus = if (hasPlayStyle) 1.12f else 1f
+        // Chaque PlayStyle renforce son geste de prédilection, au lieu d'appliquer
+        // un bonus identique à toutes les actions.
+        fun bonus(value: Float): Float = if (hasPlayStyle) value else 1f
 
         return when (action) {
-
             SkillAction.FINESSE_SHOT -> SkillEffect(
-                action,
-                0.90f * powerBonus,
-                multiplier(profile.finishing, accuracyBonus),
-                1f,
-                1f
+                action, 0.90f * bonus(1.08f),
+                multiplier(profile.finishing, bonus(1.16f)), 1f, 1f
             )
-
             SkillAction.POWER_SHOT -> SkillEffect(
-                action,
-                multiplier(profile.shotPower, powerBonus),
-                multiplier(profile.finishing, accuracyBonus),
-                0.85f,
-                1f
+                action, multiplier(profile.shotPower, bonus(1.18f)),
+                multiplier(profile.finishing, bonus(1.06f)), 0.82f, 1f
             )
-
             SkillAction.LONG_PASS -> SkillEffect(
-                action,
-                multiplier(profile.longPassing, powerBonus),
-                multiplier(profile.longPassing, accuracyBonus),
-                1f,
-                1f
+                action, multiplier(profile.longPassing, bonus(1.16f)),
+                multiplier(profile.longPassing, bonus(1.14f)), 1f, 1f
             )
-
             SkillAction.THROUGH_PASS -> SkillEffect(
-                action,
-                1f,
-                multiplier(profile.passing, accuracyBonus),
-                1f,
-                multiplier(profile.passing, controlBonus)
+                action, 1f, multiplier(profile.passing, bonus(1.16f)),
+                1f, multiplier(profile.passing, bonus(1.14f))
             )
-
             SkillAction.QUICK_CONTROL -> SkillEffect(
-                action,
-                1f,
-                1f,
-                1f,
-                multiplier(profile.ballControl, controlBonus)
+                action, 1f, 1f, 1f,
+                multiplier(profile.ballControl, bonus(1.20f))
             )
-
             SkillAction.TECHNICAL_DRIBBLE -> SkillEffect(
-                action,
-                1f,
-                1f,
-                multiplier(profile.agility, speedBonus),
-                multiplier(profile.dribbling, controlBonus)
+                action, 1f, 1f,
+                multiplier(profile.agility, bonus(1.14f)),
+                multiplier(profile.dribbling, bonus(1.22f))
             )
-
             SkillAction.SPEED_BURST -> SkillEffect(
-                action,
-                1f,
-                1f,
-                multiplier(profile.speed, speedBonus),
-                multiplier(profile.ballControl, controlBonus)
+                action, 1f, 1f,
+                multiplier(profile.speed, bonus(1.18f)),
+                multiplier(profile.ballControl, bonus(1.10f))
             )
-
             SkillAction.AERIAL_DUEL -> SkillEffect(
-                action,
-                multiplier(profile.heading, powerBonus),
-                multiplier(profile.heading, accuracyBonus),
-                1f,
-                multiplier(profile.physical, controlBonus)
+                action, multiplier(profile.heading, bonus(1.16f)),
+                multiplier(profile.heading, bonus(1.14f)), 1f,
+                multiplier(profile.physical, bonus(1.12f))
             )
-
             SkillAction.INTERCEPTION -> SkillEffect(
-                action,
-                multiplier(profile.interceptions, powerBonus),
-                multiplier(profile.defending, accuracyBonus),
-                1f,
-                multiplier(profile.defending, controlBonus)
+                action, multiplier(profile.interceptions, bonus(1.20f)),
+                multiplier(profile.defending, bonus(1.16f)), 1f,
+                multiplier(profile.defending, bonus(1.12f))
             )
-
             SkillAction.POWER_TACKLE -> SkillEffect(
-                action,
-                multiplier(profile.physical, powerBonus),
-                multiplier(profile.defending, accuracyBonus),
-                multiplier(profile.speed, speedBonus),
-                1f
+                action, multiplier(profile.physical, bonus(1.18f)),
+                multiplier(profile.defending, bonus(1.12f)),
+                multiplier(profile.speed, bonus(1.08f)), 1f
             )
-
             SkillAction.LONG_THROW -> SkillEffect(
-                action,
-                multiplier(profile.physical, powerBonus),
-                multiplier(profile.passing, accuracyBonus),
-                1f,
-                1f
+                action, multiplier(profile.physical, bonus(1.16f)),
+                multiplier(profile.passing, bonus(1.12f)), 1f, 1f
             )
-
             SkillAction.REFLEX_SAVE -> SkillEffect(
-                action,
-                multiplier(profile.goalkeeper, powerBonus),
-                multiplier(profile.goalkeeper, accuracyBonus),
-                multiplier(profile.goalkeeper, speedBonus),
-                multiplier(profile.goalkeeper, controlBonus)
+                action, multiplier(profile.goalkeeper, bonus(1.20f)),
+                multiplier(profile.goalkeeper, bonus(1.18f)),
+                multiplier(profile.goalkeeper, bonus(1.16f)),
+                multiplier(profile.goalkeeper, bonus(1.14f))
             )
-
             SkillAction.GOALKEEPER_RUSH -> SkillEffect(
-                action,
-                1f,
-                multiplier(profile.goalkeeper, accuracyBonus),
-                multiplier(profile.speed, speedBonus),
-                multiplier(profile.goalkeeper, controlBonus)
+                action, 1f,
+                multiplier(profile.goalkeeper, bonus(1.12f)),
+                multiplier(profile.speed, bonus(1.16f)),
+                multiplier(profile.goalkeeper, bonus(1.12f))
             )
         }
     }
