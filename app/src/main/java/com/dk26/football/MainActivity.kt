@@ -379,11 +379,6 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             currentControlledAction = skillMoveAnimationAction
             return false
         }
-        val clearance = BallVector3(
-            (-playerDx * 0.08f).coerceIn(-0.25f, 0.25f),
-            0f,
-            1f
-        ).normalized()
         ballOwner = controlled
         ballPhysics.control(
             BallVector3(
@@ -1873,10 +1868,74 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         val goalsScored = events.filter { it.type == BallEventType.GOAL }
         goalsScored.forEach { event -> onGoal?.invoke(event) }
-        if (goalsScored.isNotEmpty()) {
-            ballOwner = null
-            ballPhysics.reset(BallVector3(0f, 0.12f, 0f))
+        goalsScored.firstOrNull()?.let { event ->
+            val scoringSide = if (event.position.z > 0f) TeamSide.BLUE else TeamSide.RED
+            resetForKickoff(scoringSide)
         }
+    }
+
+    /** Replace les deux équipes et prépare un vrai engagement après chaque but. */
+    private fun resetForKickoff(scoringSide: TeamSide) {
+        animatedPlayers.forEach { entry ->
+            val player = entry.matchPlayer
+            val home = playerHomePositions[player.player.id] ?: (player.x to player.z)
+            player.x = home.first
+            player.z = home.second
+            val collider = colliderByPlayerId[player.player.id]
+            collider?.position = BallVector3(player.x, 0.42f, player.z)
+            collider?.velocity = BallVector3.ZERO
+            player.model.setAction(PlayerAction.IDLE)
+        }
+
+        controlledVelocityX = 0f
+        controlledVelocityZ = 0f
+        movementInputX = 0f
+        movementInputY = 0f
+        skillMoveAnimationRemaining = 0f
+        skillMoveBallOffsetX = 0f
+        skillMoveBallOffsetZ = 0f
+        currentControlledAction = null
+
+        val kickoffSide = if (scoringSide == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
+        val kickoffPlayer = animatedPlayers
+            .filter {
+                it.matchPlayer.team == kickoffSide &&
+                    it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+            }
+            .minByOrNull {
+                val dx = it.matchPlayer.x
+                val dz = it.matchPlayer.z
+                dx * dx + dz * dz
+            }?.matchPlayer ?: return
+
+        // Le joueur est placé juste derrière le ballon, face au but adverse.
+        kickoffPlayer.x = 0f
+        kickoffPlayer.z = if (kickoffSide == TeamSide.BLUE) -0.62f else 0.62f
+        colliderByPlayerId[kickoffPlayer.player.id]?.position =
+            BallVector3(kickoffPlayer.x, 0.42f, kickoffPlayer.z)
+        ballPhysics.reset(BallVector3(0f, ballPhysics.config.radius, 0f))
+        ballOwner = kickoffPlayer
+        kickoffPlayer.model.setAction(PlayerAction.FIRST_TOUCH)
+
+        val blueControl = if (kickoffSide == TeamSide.BLUE) {
+            kickoffPlayer
+        } else {
+            animatedPlayers
+                .filter {
+                    it.matchPlayer.team == TeamSide.BLUE &&
+                        it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+                }
+                .minByOrNull {
+                    val dx = it.matchPlayer.x
+                    val dz = it.matchPlayer.z
+                    dx * dx + dz * dz
+                }?.matchPlayer
+        }
+        if (blueControl != null) {
+            controlledPlayer = blueControl
+            controlledCollider = colliderByPlayerId[blueControl.player.id]
+        }
+        cameraInitialized = false
     }
 
     /** Acquiert puis maintient le ballon près du pied avec une touche adaptée aux statistiques. */
