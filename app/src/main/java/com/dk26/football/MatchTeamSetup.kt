@@ -77,6 +77,7 @@ object MatchTeamSetup {
         MatchSetup.Difficulty.HARD -> 1.12f
         MatchSetup.Difficulty.LEGEND -> 1.25f
     }
+    fun currentFormation(): String = selectedFormation
     fun createMatch()=listOf(createTeam(TeamSide.BLUE),createTeam(TeamSide.RED))
 
     private fun createTeam(side:TeamSide):MatchTeam {
