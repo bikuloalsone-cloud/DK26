@@ -72,7 +72,8 @@ data class BallPhysicsConfig(
 data class BallPlayerCollider(
     var position: BallVector3,
     var radius: Float = 0.38f,
-    var velocity: BallVector3 = BallVector3.ZERO
+    var velocity: BallVector3 = BallVector3.ZERO,
+    val playerId: String = ""
 )
 
 /**
@@ -99,7 +100,8 @@ enum class BallEventType {
 data class BallEvent(
     val type: BallEventType,
     val position: BallVector3,
-    val intensity: Float = 0f
+    val intensity: Float = 0f,
+    val playerId: String? = null
 )
 
 /**
@@ -453,7 +455,8 @@ class BallPhysics(
                     BallEvent(
                         BallEventType.PLAYER_COLLISION,
                         position,
-                        max(abs(normalSpeed), playerSpeed)
+                        max(abs(normalSpeed), playerSpeed),
+                        playerId = player.playerId.takeIf { it.isNotBlank() }
                     )
                 )
             }
