@@ -2020,6 +2020,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         offsideExemptRestartTeam = null
         pendingThrowInPlayer = null
         throwInRemaining = 0f
+        scriptedPlayerActions.clear()
         ballOwner = restartPlayer
         lastBallTouchTeam = restartTeam
         ballPhysics.reset(
