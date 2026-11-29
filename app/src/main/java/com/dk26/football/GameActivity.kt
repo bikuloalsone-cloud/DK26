@@ -79,7 +79,7 @@ class GameActivity : Activity(), GameCommandListener {
         renderer.onGoal = { event ->
             handler.post {
                 if (isFinishing || resultRecorded) return@post
-                if (event.position.z < 0f) homeGoals++ else awayGoals++
+                if (event.position.z > 0f) homeGoals++ else awayGoals++
                 updateScore("BUT !")
             }
         }
