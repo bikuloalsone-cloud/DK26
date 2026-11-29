@@ -901,7 +901,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             else -> 1f
         }
         val speedRating = (0.88f + profile.speed / 650f).coerceIn(0.94f, 1.06f) * fatigueMultiplier
-        val speedStyle = if (sprintIntent && staminaRatio > 0.12f && PlayStyle.SPEED_BURST in profile.playStyles) 1.08f else 1f
+        val trainedSpeedEffect = controlledSkillEffect(SkillAction.SPEED_BURST)
+        val speedStyle = if (sprintIntent && staminaRatio > 0.12f) {
+            ((trainedSpeedEffect?.speedMultiplier ?: 1.50f) / 1.50f).coerceIn(0.88f, 1.15f)
+        } else 1f
         val action = when {
             skillMoveAnimationRemaining > 0f -> skillMoveAnimationAction
             inputLength < 0.08f -> PlayerAction.IDLE
