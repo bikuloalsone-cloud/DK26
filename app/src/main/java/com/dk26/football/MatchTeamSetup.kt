@@ -30,6 +30,33 @@ object MatchTeamSetup {
             Slot(7,PlayerPosition.RIGHT_WINGER,27f,-10f), Slot(6,PlayerPosition.DEFENSIVE_MIDFIELDER,0f,-18f),
             Slot(8,PlayerPosition.CENTRAL_MIDFIELDER,-12f,-5f), Slot(11,PlayerPosition.LEFT_WINGER,-27f,-10f),
             Slot(10,PlayerPosition.ATTACKING_MIDFIELDER,0f,9f), Slot(9,PlayerPosition.STRIKER,-10f,24f), Slot(19,PlayerPosition.STRIKER,10f,24f)
+        ),
+        "4-4-2" to listOf(
+            Slot(1,PlayerPosition.GOALKEEPER,0f,-47f),
+            Slot(2,PlayerPosition.RIGHT_BACK,24f,-34f), Slot(4,PlayerPosition.CENTRE_BACK,8f,-35f),
+            Slot(5,PlayerPosition.CENTRE_BACK,-8f,-35f), Slot(3,PlayerPosition.LEFT_BACK,-24f,-34f),
+            Slot(7,PlayerPosition.RIGHT_WINGER,22f,-7f), Slot(8,PlayerPosition.CENTRAL_MIDFIELDER,8f,-10f),
+            Slot(6,PlayerPosition.CENTRAL_MIDFIELDER,-8f,-10f), Slot(11,PlayerPosition.LEFT_WINGER,-22f,-7f),
+            Slot(9,PlayerPosition.STRIKER,-10f,21f), Slot(10,PlayerPosition.STRIKER,10f,21f)
+        ),
+        "4-1-2-1-2" to listOf(
+            Slot(1,PlayerPosition.GOALKEEPER,0f,-47f),
+            Slot(2,PlayerPosition.RIGHT_BACK,24f,-34f), Slot(4,PlayerPosition.CENTRE_BACK,8f,-35f),
+            Slot(5,PlayerPosition.CENTRE_BACK,-8f,-35f), Slot(3,PlayerPosition.LEFT_BACK,-24f,-34f),
+            Slot(6,PlayerPosition.DEFENSIVE_MIDFIELDER,0f,-19f),
+            Slot(8,PlayerPosition.CENTRAL_MIDFIELDER,-15f,-7f), Slot(7,PlayerPosition.CENTRAL_MIDFIELDER,15f,-7f),
+            Slot(10,PlayerPosition.ATTACKING_MIDFIELDER,0f,8f),
+            Slot(9,PlayerPosition.STRIKER,-10f,23f), Slot(11,PlayerPosition.STRIKER,10f,23f)
+        ),
+        "5-3-2" to listOf(
+            Slot(1,PlayerPosition.GOALKEEPER,0f,-47f),
+            Slot(2,PlayerPosition.RIGHT_BACK,26f,-34f), Slot(4,PlayerPosition.CENTRE_BACK,13f,-37f),
+            Slot(5,PlayerPosition.CENTRE_BACK,0f,-38f), Slot(6,PlayerPosition.CENTRE_BACK,-13f,-37f),
+            Slot(3,PlayerPosition.LEFT_BACK,-26f,-34f),
+            Slot(8,PlayerPosition.CENTRAL_MIDFIELDER,-16f,-7f),
+            Slot(6,PlayerPosition.DEFENSIVE_MIDFIELDER,0f,-18f),
+            Slot(10,PlayerPosition.CENTRAL_MIDFIELDER,16f,-7f),
+            Slot(9,PlayerPosition.STRIKER,-10f,22f), Slot(11,PlayerPosition.STRIKER,10f,22f)
         )
     )
     private val blue=floatArrayOf(.035f,.16f,.85f,1f); private val red=floatArrayOf(.85f,.045f,.035f,1f)
