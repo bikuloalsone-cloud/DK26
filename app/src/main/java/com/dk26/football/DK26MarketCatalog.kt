@@ -118,5 +118,7 @@ object DK26MarketCatalog {
         offer("legend_haaland", "Erling", "Haaland", "2020", "Norvège", PlayerPosition.STRIKER, 95, PlayStyle.POWER_SHOT, PlayStyle.AERIAL_THREAT)
     )
 
-    fun find(id: String): MarketOffer? = offers.firstOrNull { it.id == id }
+    val allOffers: List<MarketOffer> by lazy { offers + DK26ProspectGenerator.offers }
+
+    fun find(id: String): MarketOffer? = allOffers.firstOrNull { it.id == id }
 }
