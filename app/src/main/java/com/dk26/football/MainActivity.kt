@@ -181,6 +181,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var aiKickCooldown = 0f
     private var tackleCooldown = 0f
     private var cpuTackleCooldown = 0f
+    private var goalkeeperPossessionSeconds = 0f
     private var skillMoveCooldown = 0f
     private var skillMoveAnimationRemaining = 0f
     private var skillMoveAnimationAction = PlayerAction.DRIBBLE
@@ -846,14 +847,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                     )
                 )
 
+                val keeperAttributes = matchPlayer.player.goalkeeper
+                val isGoalkeeper = matchPlayer.player.position == PlayerPosition.GOALKEEPER
                 val collider = BallPlayerCollider(
                     position = BallVector3(
                         matchPlayer.x,
                         0.42f,
                         matchPlayer.z
                     ),
-                    radius = if (matchPlayer.player.position == PlayerPosition.GOALKEEPER) 0.72f else 0.43f,
-                    playerId = matchPlayer.player.id
+                    radius = if (isGoalkeeper) 0.72f else 0.43f,
+                    playerId = matchPlayer.player.id,
+                    isGoalkeeper = isGoalkeeper,
+                    goalkeeperHandling = keeperAttributes?.handling ?: 60,
+                    goalkeeperReflexes = keeperAttributes?.reflexes ?: 60
                 )
 
                 playerColliders.add(collider)
@@ -1047,6 +1053,42 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         val ball = ballPhysics.position
+        val keeperCarrier = ballOwner?.takeIf {
+            it.player.position == PlayerPosition.GOALKEEPER
+        }
+        if (keeperCarrier != null) {
+            goalkeeperPossessionSeconds += dt
+            if (goalkeeperPossessionSeconds >= 1.30f) {
+                val attackDirection = if (keeperCarrier.team == TeamSide.BLUE) 1f else -1f
+                val teammates = animatedPlayers.filter {
+                    it.matchPlayer.team == keeperCarrier.team &&
+                        it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+                }
+                val outletZ = keeperCarrier.z + attackDirection * 9f
+                val receiver = teammates.minByOrNull {
+                    val dx = it.matchPlayer.x
+                    val dz = it.matchPlayer.z - outletZ
+                    dx * dx + dz * dz
+                }
+                val direction = if (receiver != null) {
+                    BallVector3(
+                        receiver.matchPlayer.x - keeperCarrier.x,
+                        0.16f,
+                        receiver.matchPlayer.z - keeperCarrier.z
+                    ).normalized()
+                } else {
+                    BallVector3(0f, 0.16f, attackDirection).normalized()
+                }
+                lastBallTouchTeam = keeperCarrier.team
+                ballOwner = null
+                ballPhysics.kick(direction, 0.64f, 0.24f)
+                keeperCarrier.model.setAction(PlayerAction.LONG_PASS)
+                goalkeeperPossessionSeconds = 0f
+                aiKickCooldown = 1.20f
+            }
+        } else {
+            goalkeeperPossessionSeconds = 0f
+        }
         val wingBackFormation = MatchTeamSetup.currentFormation() in setOf("3-5-2", "5-3-2")
         val redTeamPlayers = animatedPlayers.filter {
             it.matchPlayer.team == TeamSide.RED
@@ -1998,10 +2040,25 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         // Une déviation par un adversaire modifie le dernier toucher réel,
         // indispensable pour décider entre corner et six mètres.
         events.lastOrNull {
-            it.type == BallEventType.PLAYER_COLLISION && it.playerId != null
+            it.type in setOf(
+                BallEventType.PLAYER_COLLISION,
+                BallEventType.GOALKEEPER_SAVE,
+                BallEventType.GOALKEEPER_CATCH
+            ) && it.playerId != null
         }?.playerId?.let { playerId ->
             animatedPlayers.firstOrNull { it.matchPlayer.player.id == playerId }?.let { toucher ->
                 lastBallTouchTeam = toucher.matchPlayer.team
+            }
+        }
+
+        events.firstOrNull {
+            it.type == BallEventType.GOALKEEPER_CATCH && it.playerId != null
+        }?.playerId?.let { keeperId ->
+            animatedPlayers.firstOrNull { it.matchPlayer.player.id == keeperId }?.let { keeper ->
+                ballOwner = keeper.matchPlayer
+                lastBallTouchTeam = keeper.matchPlayer.team
+                goalkeeperPossessionSeconds = 0f
+                keeper.matchPlayer.model.setAction(PlayerAction.GOALKEEPER_CATCH)
             }
         }
 
@@ -2246,6 +2303,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         val owner = ballOwner ?: return
         lastBallTouchTeam = owner.team
+        if (owner.player.position == PlayerPosition.GOALKEEPER) {
+            val attackDirection = if (owner.team == TeamSide.BLUE) 1f else -1f
+            ballPhysics.control(
+                BallVector3(
+                    owner.x,
+                    1.18f,
+                    owner.z + attackDirection * 1.42f
+                ),
+                BallVector3.ZERO
+            )
+            return
+        }
+        goalkeeperPossessionSeconds = 0f
         val controlled = owner === controlledPlayer
         val inputLength = sqrt(movementInputX * movementInputX + movementInputY * movementInputY)
         val direction = if (controlled && inputLength > 0.08f) {
