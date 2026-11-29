@@ -21,7 +21,13 @@ enum class PlayerAction {
     RAINBOW_FLICK,
     SLIDE_TACKLE,
     FIRST_TOUCH,
-    GOALKEEPER_DIVE
+    GOALKEEPER_DIVE,
+    PASS,
+    LONG_PASS,
+    CROSS,
+    POWER_SHOT,
+    FINESSE_SHOT,
+    VOLLEY
 }
 
 data class JointTransform(
@@ -64,7 +70,13 @@ class PlayerAnimationController {
                 PlayerAction.RAINBOW_FLICK,
                 PlayerAction.SLIDE_TACKLE,
                 PlayerAction.FIRST_TOUCH,
-                PlayerAction.GOALKEEPER_DIVE
+                PlayerAction.GOALKEEPER_DIVE,
+                PlayerAction.PASS,
+                PlayerAction.LONG_PASS,
+                PlayerAction.CROSS,
+                PlayerAction.POWER_SHOT,
+                PlayerAction.FINESSE_SHOT,
+                PlayerAction.VOLLEY
             )) {
                 phase = 0f
             }
@@ -100,6 +112,12 @@ class PlayerAnimationController {
             PlayerAction.SLIDE_TACKLE -> 4.5f
             PlayerAction.FIRST_TOUCH -> 6.0f
             PlayerAction.GOALKEEPER_DIVE -> 5.0f
+            PlayerAction.PASS -> 7.2f
+            PlayerAction.LONG_PASS -> 5.2f
+            PlayerAction.CROSS -> 5.4f
+            PlayerAction.POWER_SHOT -> 4.4f
+            PlayerAction.FINESSE_SHOT -> 6.0f
+            PlayerAction.VOLLEY -> 6.8f
         }
 
         val activity = when (currentAction) {
@@ -334,6 +352,81 @@ class PlayerAnimationController {
                 torsoTurn = turnDirection * 0.70f
                 jumpHeight = dive * 0.16f
             }
+
+            PlayerAction.PASS -> {
+                val progress = (actionTime / 0.52f).coerceIn(0f, 1f)
+                val strike = sin(progress * PI).toFloat()
+                leftLeg = 0.10f + strike * 0.12f
+                rightLeg = -strike * 0.82f
+                leftArm = -0.20f
+                rightArm = 0.28f + strike * 0.10f
+                torsoLean = -0.04f - strike * 0.07f
+                torsoTurn = turnDirection * 0.18f
+            }
+
+            PlayerAction.LONG_PASS -> {
+                val progress = (actionTime / 0.74f).coerceIn(0f, 1f)
+                val strike = sin(progress * PI).toFloat()
+                leftLeg = 0.18f + strike * 0.24f
+                rightLeg = -strike * 1.02f
+                leftArm = -0.48f
+                rightArm = 0.50f
+                torsoLean = -0.12f - strike * 0.13f
+                torsoTurn = turnDirection * 0.28f
+                jumpHeight = strike * 0.035f
+            }
+
+            PlayerAction.CROSS -> {
+                val progress = (actionTime / 0.82f).coerceIn(0f, 1f)
+                val strike = sin(progress * PI).toFloat()
+                leftLeg = 0.20f + strike * 0.30f
+                rightLeg = -strike * 1.12f
+                leftArm = -0.62f
+                rightArm = 0.64f
+                torsoLean = -0.10f - strike * 0.18f
+                torsoTurn = turnDirection * 0.42f
+                jumpHeight = strike * 0.06f
+            }
+
+            PlayerAction.POWER_SHOT -> {
+                val progress = (actionTime / 0.96f).coerceIn(0f, 1f)
+                val windup = if (progress < 0.42f) progress / 0.42f else 1f
+                val strike = when {
+                    progress < 0.42f -> 0f
+                    progress < 0.62f -> (progress - 0.42f) / 0.20f
+                    else -> (1f - progress) / 0.38f
+                }.coerceIn(0f, 1f)
+                leftLeg = 0.20f + windup * 0.30f
+                rightLeg = -strike * 1.28f
+                leftArm = -0.72f - strike * 0.12f
+                rightArm = 0.75f + strike * 0.12f
+                torsoLean = -0.16f - strike * 0.20f
+                torsoTurn = turnDirection * 0.25f
+                jumpHeight = strike * 0.04f
+            }
+
+            PlayerAction.FINESSE_SHOT -> {
+                val progress = (actionTime / 0.78f).coerceIn(0f, 1f)
+                val strike = sin(progress * PI).toFloat()
+                leftLeg = 0.12f + strike * 0.16f
+                rightLeg = -strike * 0.90f
+                leftArm = -0.46f
+                rightArm = 0.48f
+                torsoLean = -0.04f - strike * 0.10f
+                torsoTurn = turnDirection * 0.48f
+            }
+
+            PlayerAction.VOLLEY -> {
+                val progress = (actionTime / 0.72f).coerceIn(0f, 1f)
+                val strike = sin(progress * PI).toFloat()
+                leftLeg = -0.12f - strike * 0.45f
+                rightLeg = -strike * 1.18f
+                leftArm = -0.72f
+                rightArm = 0.72f
+                torsoLean = -0.04f - strike * 0.24f
+                torsoTurn = turnDirection * 0.20f
+                jumpHeight = strike * 0.18f
+            }
         }
 
         val breathing = if (currentAction == PlayerAction.IDLE) {
@@ -351,6 +444,10 @@ class PlayerAnimationController {
             PlayerAction.RAINBOW_FLICK -> turnDirection * 0.10f
             PlayerAction.SLIDE_TACKLE -> turnDirection * 0.24f
             PlayerAction.GOALKEEPER_DIVE -> turnDirection * 0.35f
+            PlayerAction.PASS, PlayerAction.LONG_PASS -> turnDirection * 0.10f
+            PlayerAction.CROSS, PlayerAction.FINESSE_SHOT -> turnDirection * 0.28f
+            PlayerAction.POWER_SHOT -> turnDirection * 0.16f
+            PlayerAction.VOLLEY -> turnDirection * 0.12f
             else -> 0f
         }
 
