@@ -240,12 +240,22 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var controlledVelocityX = 0f
     private var controlledVelocityZ = 0f
     @Volatile private var movementMultiplier = 1f
+    @Volatile private var tacticalIntent = 0f
+    @Volatile private var pressingActive = false
     @Volatile var onGoal: ((BallEvent) -> Unit)? = null
     @Volatile var onPlayerHud: ((Float, String, String) -> Unit)? = null
     private var playerHudAccumulator = 0f
 
     fun setTacticalMovementMultiplier(value: Float) {
         movementMultiplier = value.coerceIn(0.75f, 1.25f)
+    }
+
+    fun setTacticalStyle(value: Float) {
+        tacticalIntent = value.coerceIn(-1f, 1f)
+    }
+
+    fun setPressingActive(active: Boolean) {
+        pressingActive = active
     }
 
     fun setDevelopmentBonuses(bonuses: Map<String, Map<SkillAction, Int>>) {
@@ -1231,18 +1241,26 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 // Un porteur bleu non sélectionné continue à progresser vers le but adverse.
                 moveCpu(entry, player.x, (player.z + 14f).coerceAtMost(48f), 4.9f)
             } else if (ballOwner?.team == TeamSide.RED && entry === nearestBlueDefender) {
-                // Le premier défenseur ferme le porteur adverse ; les autres gardent la ligne.
-                moveCpu(entry, ball.x, ball.z - 0.85f, 5.0f)
+                // Le premier défenseur presse davantage lorsque le plan collectif l'ordonne.
+                val pressureSpeed = 4.7f * (if (pressingActive) 1.24f else 1f) *
+                    (1f + tacticalIntent * 0.08f)
+                moveCpu(entry, ball.x, ball.z - 0.85f, pressureSpeed)
             } else {
                 val lane = if (index % 2 == 0) -1f else 1f
-                val targetX = (home.first * 0.72f + ball.x * 0.28f + lane * 2.2f)
-                    .coerceIn(-29f, 29f)
+                val isAttacker = player.player.position == PlayerPosition.STRIKER ||
+                    player.player.position == PlayerPosition.LEFT_WINGER ||
+                    player.player.position == PlayerPosition.RIGHT_WINGER ||
+                    player.player.position == PlayerPosition.ATTACKING_MIDFIELDER
+                val targetX = (
+                    home.first * 0.72f + ball.x * 0.28f + lane * (2.2f + tacticalIntent * 0.6f)
+                ).coerceIn(-29f, 29f)
+                val attackDepth = tacticalIntent * if (isAttacker) 5.5f else 2.5f
                 val targetZ = if (ballOwner?.team == TeamSide.RED) {
-                    (home.second * 0.88f + ball.z * 0.12f).coerceIn(-46f, 46f)
+                    (home.second * 0.88f + ball.z * 0.12f + attackDepth * 0.35f).coerceIn(-46f, 46f)
                 } else {
-                    (home.second * 0.78f + (ball.z + 5f) * 0.22f).coerceIn(-46f, 46f)
+                    (home.second * 0.78f + (ball.z + 5f) * 0.22f + attackDepth).coerceIn(-46f, 46f)
                 }
-                moveCpu(entry, targetX, targetZ, 3.5f)
+                moveCpu(entry, targetX, targetZ, 3.5f * (if (pressingActive) 1.08f else 1f))
             }
         }
 
