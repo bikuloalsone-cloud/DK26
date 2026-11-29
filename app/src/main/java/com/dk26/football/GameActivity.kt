@@ -191,6 +191,9 @@ class GameActivity : Activity(), GameCommandListener {
             GameCommand.SKILL_ROULETTE -> performSkill(2, "ROULETTE")
             GameCommand.SKILL_ELASTICO -> performSkill(3, "ELASTICO")
             GameCommand.SKILL_RAINBOW -> performSkill(4, "SOMBRERO")
+            GameCommand.SKILL_BALL_ROLL -> performSkill(5, "ROULÉ DE SEMELLE")
+            GameCommand.SKILL_HEEL_TO_HEEL -> performSkill(6, "TALON-TALON")
+            GameCommand.SKILL_DRAG_BACK -> performSkill(7, "DRAG BACK")
             GameCommand.TACKLE_STANDING -> attemptAction(
                 "TACLE RÉUSSI",
                 "TACLE IMPOSSIBLE • ADVERSAIRE TROP LOIN"
