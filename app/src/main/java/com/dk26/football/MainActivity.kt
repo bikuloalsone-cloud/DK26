@@ -231,6 +231,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     private var movementInputX = 0f
     private var movementInputY = 0f
+    private var controlledVelocityX = 0f
+    private var controlledVelocityZ = 0f
     @Volatile private var movementMultiplier = 1f
     @Volatile var onGoal: ((BallEvent) -> Unit)? = null
 
@@ -322,6 +324,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         currentControlledAction = null
         movementInputX = 0f
         movementInputY = 0f
+        controlledVelocityX = 0f
+        controlledVelocityZ = 0f
     }
 
     /** Tentative de tacle : récupère le ballon si l'adversaire est réellement à portée. */
@@ -880,28 +884,29 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     // -------------------------------------------------
 
     private fun updateControlledPlayer(deltaSeconds: Float) {
-
         val player = controlledPlayer ?: return
         val collider = controlledCollider ?: return
-
+        val dt = deltaSeconds.coerceIn(0f, 0.05f)
         val inputLength = sqrt(
             movementInputX * movementInputX +
                 movementInputY * movementInputY
         ).coerceAtMost(1f)
 
-        skillMoveAnimationRemaining = (skillMoveAnimationRemaining - deltaSeconds).coerceAtLeast(0f)
-        skillMoveElapsed += deltaSeconds
+        skillMoveAnimationRemaining = (skillMoveAnimationRemaining - dt).coerceAtLeast(0f)
+        skillMoveElapsed += dt
         if (skillMoveAnimationRemaining <= 0f) {
             skillMoveBallOffsetX = 0f
             skillMoveBallOffsetZ = 0f
         }
+
         val profile = PlayerSkills.createProfile(player.player)
         val maxStamina = player.player.attributes.stamina.coerceIn(1, 99).toFloat()
         val currentStamina = staminaByPlayerId[player.player.id] ?: maxStamina
         val sprintIntent = inputLength > 0.86f && skillMoveAnimationRemaining <= 0f
         val staminaChange = if (sprintIntent) -8.5f else if (inputLength > 0.08f) -2.2f else 4.8f
-        val stamina = (currentStamina + staminaChange * deltaSeconds).coerceIn(0f, maxStamina)
+        val stamina = (currentStamina + staminaChange * dt).coerceIn(0f, maxStamina)
         staminaByPlayerId[player.player.id] = stamina
+
         val staminaRatio = stamina / maxStamina.coerceAtLeast(1f)
         val fatigueMultiplier = when {
             staminaRatio < 0.12f -> 0.72f
@@ -914,44 +919,55 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val speedStyle = if (sprintIntent && staminaRatio > 0.12f) {
             ((trainedSpeedEffect?.speedMultiplier ?: 1.50f) / 1.50f).coerceIn(0.88f, 1.15f)
         } else 1f
-        val action = when {
-            skillMoveAnimationRemaining > 0f -> skillMoveAnimationAction
-            inputLength < 0.08f -> PlayerAction.IDLE
-            inputLength < 0.55f -> PlayerAction.WALK
-            sprintIntent && staminaRatio > 0.12f -> PlayerAction.SPRINT
-            else -> PlayerAction.RUN
+
+        val maxSpeed = 7.2f * movementMultiplier * speedRating * speedStyle
+        val targetVelocityX = if (inputLength > 0.08f) movementInputX / inputLength * maxSpeed else 0f
+        val targetVelocityZ = if (inputLength > 0.08f) movementInputY / inputLength * maxSpeed else 0f
+
+        // Accélération, freinage et changement de direction selon l'agilité du joueur.
+        val agility = player.player.attributes.agility.coerceIn(1, 99)
+        val acceleration = (11.5f + agility * 0.095f).coerceIn(12f, 21f)
+        val braking = (15f + agility * 0.065f).coerceIn(15f, 21.5f)
+        val response = if (inputLength > 0.08f) acceleration else braking
+        val deltaVX = targetVelocityX - controlledVelocityX
+        val deltaVZ = targetVelocityZ - controlledVelocityZ
+        val velocityChange = sqrt(deltaVX * deltaVX + deltaVZ * deltaVZ)
+        val maximumChange = response * dt
+        if (velocityChange > maximumChange && velocityChange > 0.0001f) {
+            val scale = maximumChange / velocityChange
+            controlledVelocityX += deltaVX * scale
+            controlledVelocityZ += deltaVZ * scale
+        } else {
+            controlledVelocityX = targetVelocityX
+            controlledVelocityZ = targetVelocityZ
         }
 
+        val nextX = player.x + controlledVelocityX * dt
+        val nextZ = player.z + controlledVelocityZ * dt
+        player.x = nextX.coerceIn(-32f, 32f)
+        player.z = nextZ.coerceIn(-50f, 50f)
+        if (player.x != nextX) controlledVelocityX = 0f
+        if (player.z != nextZ) controlledVelocityZ = 0f
+
+        val currentSpeed = sqrt(
+            controlledVelocityX * controlledVelocityX +
+                controlledVelocityZ * controlledVelocityZ
+        )
+        val normalizedSpeed = (currentSpeed / maxSpeed.coerceAtLeast(0.1f)).coerceIn(0f, 1.2f)
+        val action = when {
+            skillMoveAnimationRemaining > 0f -> skillMoveAnimationAction
+            normalizedSpeed < 0.07f -> PlayerAction.IDLE
+            sprintIntent && staminaRatio > 0.12f && normalizedSpeed > 0.55f -> PlayerAction.SPRINT
+            normalizedSpeed < 0.45f -> PlayerAction.WALK
+            else -> PlayerAction.RUN
+        }
         if (currentControlledAction != action) {
             player.model.setAction(action)
             currentControlledAction = action
         }
 
-        if (inputLength > 0.01f) {
-
-            val speed = 7.2f * movementMultiplier * speedRating * speedStyle * deltaSeconds
-
-            player.x = (
-                player.x +
-                    movementInputX / inputLength * speed
-                ).coerceIn(-32f, 32f)
-
-            // Le haut du joystick avance vers le but adverse.
-            player.z = (
-                player.z +
-                    movementInputY / inputLength * speed
-                ).coerceIn(-50f, 50f)
-        }
-
-        // La vitesse réelle du joueur sert aux contacts et au contrôle du ballon.
-        val previous = collider.position
-        collider.velocity = if (deltaSeconds > 0.0001f) {
-            BallVector3(
-                (player.x - previous.x) / deltaSeconds,
-                0f,
-                (player.z - previous.z) / deltaSeconds
-            )
-        } else BallVector3.ZERO
+        // La vitesse réelle alimente les collisions et la conduite de balle.
+        collider.velocity = BallVector3(controlledVelocityX, 0f, controlledVelocityZ)
         collider.position = BallVector3(player.x, 0.42f, player.z)
     }
 
