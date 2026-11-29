@@ -126,6 +126,10 @@ class GameActivity : Activity(), GameCommandListener {
             GameCommand.PLAN_DEFENSIVE -> setPlan("DÉFENSIF", .92f)
             GameCommand.PLAN_BALANCED -> setPlan("ÉQUILIBRÉ", 1f)
             GameCommand.PLAN_ATTACKING -> setPlan("OFFENSIF", 1.12f)
+            GameCommand.SWITCH_PLAYER -> {
+                gameView.queueEvent { renderer.switchControlledPlayer() }
+                show("CHANGEMENT DE JOUEUR")
+            }
             GameCommand.END_MATCH -> finishMatch()
         }
     }
