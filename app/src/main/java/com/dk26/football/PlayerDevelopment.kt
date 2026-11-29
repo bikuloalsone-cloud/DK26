@@ -28,7 +28,7 @@ object DelPieroStarEvent {
     val player:FootballPlayer by lazy {
         val base=MarketOffer(PLAYER_ID,"Alessandro","Del Piero","1990–2010","Italie",PlayerPosition.ATTACKING_MIDFIELDER,99,20_000,emptySet()).toFootballPlayer()
         base.copy(id=PLAYER_ID,lastName="Del Piero — Événement",overallRating=99,potential=99,skillMoves=5,weakFoot=5,
-            playStyles=setOf(PlayStyle.FINESSE_SHOT,PlayStyle.POWER_SHOT,PlayStyle.LONG_PASS,PlayStyle.THROUGH_PASS,PlayStyle.QUICK_CONTROL,PlayStyle.TECHNICAL_DRIBBLING,PlayStyle.SPEED_BURST,PlayStyle.AERIAL_THREAT,PlayStyle.INTERCEPTOR,PlayStyle.POWER_TACKLE),
+            playStyles=setOf(PlayStyle.FINESSE_SHOT,PlayStyle.POWER_SHOT,PlayStyle.THROUGH_PASS,PlayStyle.TECHNICAL_DRIBBLING,PlayStyle.SPEED_BURST),
             attributes=base.attributes.copy(acceleration=99,sprintSpeed=99,finishing=99,shotPower=99,longShots=99,positioning=99,shortPassing=99,longPassing=99,vision=99,crossing=99,dribbling=99,ballControl=99,agility=99,balance=99,reactions=99,stamina=99,strength=99,jumping=99,aggression=99,interceptions=99,defensiveAwareness=99,standingTackle=99,slidingTackle=99,heading=99))
     }
 }
@@ -60,6 +60,11 @@ object MatchPlayerLoadout {
 
 class StarEventProgress(context:Context) {
     private val career=CareerProgress(context)
+    private val economy=PackEconomy(context)
     fun isClaimed()=career.hasPlayer(DelPieroStarEvent.PLAYER_ID)
-    @Synchronized fun claim():Boolean=career.addPlayer(DelPieroStarEvent.PLAYER_ID)
+    fun tokens()=economy.gems()
+    @Synchronized fun claim():Boolean {
+        if (isClaimed() || !economy.spendGems(20_000L)) return false
+        return career.addPlayer(DelPieroStarEvent.PLAYER_ID)
+    }
 }
