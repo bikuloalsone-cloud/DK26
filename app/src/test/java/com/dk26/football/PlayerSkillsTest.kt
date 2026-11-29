@@ -116,4 +116,18 @@ class PlayerSkillsTest {
             specialist.powerMultiplier > standard.powerMultiplier
         )
     }
+
+    @Test
+    fun longThrowBonusIsRelativeAndNeverPenalizesPlayersWithoutTheStyle() {
+        val standard = PlayerSkills.getLongThrowMultiplier(
+            profile(styles = emptySet())
+        )
+        val specialist = PlayerSkills.getLongThrowMultiplier(
+            profile(styles = setOf(PlayStyle.LONG_THROW))
+        )
+
+        assertEquals(1f, standard, 0.0001f)
+        assertTrue("Long Throw doit donner un avantage réel", specialist > 1f)
+        assertTrue("Le bonus doit rester dans une limite raisonnable", specialist <= 1.35f)
+    }
 }
