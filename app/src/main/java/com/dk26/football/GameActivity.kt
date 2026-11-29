@@ -186,14 +186,14 @@ class GameActivity : Activity(), GameCommandListener {
             GameCommand.SKILL_ROULETTE -> performSkill(2, "ROULETTE")
             GameCommand.SKILL_ELASTICO -> performSkill(3, "ELASTICO")
             GameCommand.SKILL_RAINBOW -> performSkill(4, "SOMBRERO")
-            GameCommand.TACKLE_STANDING -> {
-                gameView.queueEvent { renderer.performTackle(false) }
-                show("TACLE DEBOUT")
-            }
-            GameCommand.TACKLE_SLIDE -> {
-                gameView.queueEvent { renderer.performTackle(true) }
-                show("TACLE GLISSÉ")
-            }
+            GameCommand.TACKLE_STANDING -> attemptAction(
+                "TACLE RÉUSSI",
+                "TACLE IMPOSSIBLE • ADVERSAIRE TROP LOIN"
+            ) { renderer.performTackle(false) }
+            GameCommand.TACKLE_SLIDE -> attemptAction(
+                "TACLE GLISSÉ RÉUSSI",
+                "GLISSADE IMPOSSIBLE • VÉRIFIE LA DISTANCE"
+            ) { renderer.performTackle(true) }
             GameCommand.PRESSING_ON -> {
                 pressing = true
                 renderer.setPressingActive(true)
@@ -227,8 +227,25 @@ class GameActivity : Activity(), GameCommandListener {
     }
 
     private fun performSkill(move: Int, label: String) {
-        gameView.queueEvent { renderer.performSkillMove(move) }
-        show("$label • geste technique")
+        attemptAction(
+            "$label RÉUSSI",
+            "$label REFUSÉ • NIVEAU, DISTANCE OU ENDURANCE INSUFFISANTS"
+        ) { renderer.performSkillMove(move) }
+    }
+
+    private fun attemptAction(
+        successMessage: String,
+        failureMessage: String,
+        action: () -> Boolean
+    ) {
+        gameView.queueEvent {
+            val succeeded = action()
+            handler.post {
+                if (!isFinishing && !resultRecorded) {
+                    show(if (succeeded) successMessage else failureMessage)
+                }
+            }
+        }
     }
 
     private fun kick(label: String, action: SkillAction, run: () -> Unit) {
