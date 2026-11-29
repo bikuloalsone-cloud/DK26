@@ -380,14 +380,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             else -> return false
         }
         if (!PlayerSkills.canPerformSkillMove(profile, requiredLevel)) return false
+        val ballDx = ballPhysics.position.x - controlled.x
+        val ballDz = ballPhysics.position.z - controlled.z
+        if (ballDx * ballDx + ballDz * ballDz > 5.76f || ballPhysics.position.y > 1.25f) return false
+
         val currentStamina = staminaByPlayerId[controlled.player.id] ?: profile.physical.toFloat()
         val skillCost = when (move) { 1 -> 3.0f; 2 -> 5.0f; 3 -> 5.5f; else -> 7.0f }
         if (currentStamina < skillCost) return false
         staminaByPlayerId[controlled.player.id] = currentStamina - skillCost
-
-        val ballDx = ballPhysics.position.x - controlled.x
-        val ballDz = ballPhysics.position.z - controlled.z
-        if (ballDx * ballDx + ballDz * ballDz > 5.76f || ballPhysics.position.y > 1.25f) return false
 
         val defender = animatedPlayers
             .filter { it.matchPlayer.team == TeamSide.RED && it.matchPlayer.player.position != PlayerPosition.GOALKEEPER }
@@ -955,7 +955,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         val ball = ballPhysics.position
-        val redPlayers = animatedPlayers.filter { it.matchPlayer.team == TeamSide.RED }
+        val redPlayers = animatedPlayers.filter {
+            it.matchPlayer.team == TeamSide.RED &&
+                it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+        }
         val blueSupport = animatedPlayers.filter {
             it.matchPlayer.team == TeamSide.BLUE && it.matchPlayer !== controlledPlayer
         }
@@ -1141,7 +1144,13 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
                 if (first.team != second.team) {
                     val weaker = if (firstResistance < secondResistance) first else second
-                    weaker.model.setAction(PlayerAction.TURN)
+                    if (weaker === controlledPlayer) {
+                        // Met à jour aussi le suivi d'action, sinon le joueur peut rester
+                        // bloqué en animation TURN après la collision.
+                        playControlledAction(PlayerAction.TURN, 0.18f)
+                    } else {
+                        weaker.model.setAction(PlayerAction.TURN)
+                    }
                 }
             }
         }
@@ -1684,7 +1693,11 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         } else {
             SkillAction.QUICK_CONTROL
         }
-        val effect = PlayerSkills.getEffect(profile, controlAction)
+        val effect = if (controlled) {
+            controlledSkillEffect(controlAction) ?: PlayerSkills.getEffect(profile, controlAction)
+        } else {
+            PlayerSkills.getEffect(profile, controlAction)
+        }
         val touchDistance = (0.82f - (effect.controlMultiplier - 1f) * 0.10f).coerceIn(0.58f, 0.86f)
         val skillDuration = when (skillMoveAnimationAction) {
             PlayerAction.STEP_OVER -> 0.68f
