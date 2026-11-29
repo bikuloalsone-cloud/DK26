@@ -1404,6 +1404,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val distance = sqrt(dx * dx + dz * dz).coerceAtLeast(0.1f)
                 val lead = (distance * 0.16f).coerceIn(0.8f, 4.0f)
                 val passDirection = BallVector3(dx, 0f, dz - lead).normalized()
+                markOffsideAtPass(TeamSide.RED)
                 ballOwner = null
                 ballPhysics.throughPass(passDirection, 0.52f)
                 carrier.model.setAction(PlayerAction.LONG_PASS)
@@ -2061,6 +2062,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun passBall(horizontalAim: Float, power: Float = 0.35f) {
+        (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.PASS, 0.52f)
@@ -2070,6 +2072,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun throughPassBall(horizontalAim: Float, power: Float = 0.55f) {
+        (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.PASS, 0.52f)
@@ -2079,6 +2082,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun longPassBall(horizontalAim: Float, power: Float = 0.72f) {
+        (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.LONG_PASS, 0.74f)
@@ -2092,6 +2096,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun crossBall(side: Float, power: Float = 0.68f) {
+        (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.CROSS, 0.82f)
@@ -2229,6 +2234,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     /** Reprise automatique correcte sur touche, corner ou six mètres. */
     private fun restartFromOutOfBounds(outPosition: BallVector3) {
+        clearOffsidePhase()
         val config = ballPhysics.config
         val decision = MatchRestartRules.decide(
             outPosition = outPosition,
@@ -2308,6 +2314,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     /** Replace les deux équipes et prépare un vrai engagement après chaque but. */
     private fun resetForKickoff(scoringSide: TeamSide) {
+        clearOffsidePhase()
         goalCelebrationRemaining = 0f
         pendingGoalRestart = null
         animatedPlayers.forEach { entry ->
@@ -2390,6 +2397,15 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val dx = nearest.matchPlayer.x - ball.x
                 val dz = nearest.matchPlayer.z - ball.z
                 if (dx * dx + dz * dz < 1.75f) {
+                    val markedOffside = nearest.matchPlayer.player.id in offsidePlayersAtPass &&
+                        nearest.matchPlayer.team == offsideTeamAtPass
+                    if (markedOffside) {
+                        restartForOffside(nearest.matchPlayer.team)
+                        return
+                    }
+                    if (offsideTeamAtPass != null && nearest.matchPlayer.team != offsideTeamAtPass) {
+                        clearOffsidePhase()
+                    }
                     ballOwner = nearest.matchPlayer
                     nearest.matchPlayer.model.setAction(PlayerAction.FIRST_TOUCH)
                     if (nearest.matchPlayer.team == TeamSide.BLUE && nearest.matchPlayer !== controlledPlayer) {
