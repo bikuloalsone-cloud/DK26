@@ -28,7 +28,8 @@ enum class PlayerAction {
     POWER_SHOT,
     FINESSE_SHOT,
     VOLLEY,
-    GOAL_CELEBRATION
+    GOAL_CELEBRATION,
+    GOALKEEPER_CATCH
 }
 
 data class JointTransform(
@@ -78,7 +79,8 @@ class PlayerAnimationController {
                 PlayerAction.POWER_SHOT,
                 PlayerAction.FINESSE_SHOT,
                 PlayerAction.VOLLEY,
-                PlayerAction.GOAL_CELEBRATION
+                PlayerAction.GOAL_CELEBRATION,
+                PlayerAction.GOALKEEPER_CATCH
             )) {
                 phase = 0f
             }
@@ -121,6 +123,7 @@ class PlayerAnimationController {
             PlayerAction.FINESSE_SHOT -> 6.0f
             PlayerAction.VOLLEY -> 6.8f
             PlayerAction.GOAL_CELEBRATION -> 4.4f
+            PlayerAction.GOALKEEPER_CATCH -> 4.8f
         }
 
         val activity = when (currentAction) {
@@ -443,6 +446,17 @@ class PlayerAnimationController {
                 torsoTurn = turnDirection * 0.10f
                 jumpHeight = bounce * 0.15f
             }
+
+            PlayerAction.GOALKEEPER_CATCH -> {
+                val gather = sin((actionTime / 0.48f).coerceIn(0f, 1f) * PI).toFloat()
+                leftLeg = -0.10f + wave * 0.05f
+                rightLeg = 0.10f - wave * 0.05f
+                leftArm = -0.62f - gather * 0.28f
+                rightArm = -0.62f - gather * 0.28f
+                torsoLean = 0.18f
+                torsoTurn = turnDirection * 0.08f
+                jumpHeight = gather * 0.025f
+            }
         }
 
         val breathing = if (currentAction == PlayerAction.IDLE) {
@@ -464,6 +478,7 @@ class PlayerAnimationController {
             PlayerAction.CROSS, PlayerAction.FINESSE_SHOT -> turnDirection * 0.28f
             PlayerAction.POWER_SHOT -> turnDirection * 0.16f
             PlayerAction.VOLLEY -> turnDirection * 0.12f
+            PlayerAction.GOALKEEPER_CATCH -> turnDirection * 0.08f
             else -> 0f
         }
 
