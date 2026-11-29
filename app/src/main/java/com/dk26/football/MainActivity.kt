@@ -170,6 +170,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var aiKickCooldown = 0f
     private var tackleCooldown = 0f
     private var skillMoveCooldown = 0f
+    private var skillMoveAnimationRemaining = 0f
+    private var skillMoveAnimationAction = PlayerAction.DRIBBLE
 
     private var pitchLightCount = 0
     private var pitchDarkCount = 0
@@ -360,7 +362,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             }
         }
         ballPhysics.kick(direction, power, lift)
-        controlled.model.setAction(if (move == 4) PlayerAction.JUMP else PlayerAction.DRIBBLE)
+        skillMoveAnimationAction = if (move == 4) PlayerAction.JUMP else PlayerAction.DRIBBLE
+        skillMoveAnimationRemaining = if (move == 4) 0.82f else 0.68f
+        controlled.model.setAction(skillMoveAnimationAction)
+        currentControlledAction = skillMoveAnimationAction
         defender?.matchPlayer?.model?.setAction(PlayerAction.TURN)
         skillMoveCooldown = 1.05f
         return true
@@ -677,7 +682,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 movementInputY * movementInputY
         ).coerceAtMost(1f)
 
+        skillMoveAnimationRemaining = (skillMoveAnimationRemaining - deltaSeconds).coerceAtLeast(0f)
         val action = when {
+            skillMoveAnimationRemaining > 0f -> skillMoveAnimationAction
             inputLength < 0.08f -> PlayerAction.IDLE
             inputLength < 0.55f -> PlayerAction.WALK
             else -> PlayerAction.RUN
