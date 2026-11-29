@@ -80,6 +80,7 @@ class GameActivity : Activity(), GameCommandListener {
             }
         )
         renderer.setTacticalMovementMultiplier(mentalityMultiplier())
+        renderer.setTacticalStyle((mentalityMultiplier() - 1f) * 8f)
         renderer.onPlayerHud = { staminaRatio, playerName, action ->
             handler.post {
                 if (!isFinishing && ::staminaText.isInitialized && ::staminaBar.isInitialized) {
@@ -176,8 +177,18 @@ class GameActivity : Activity(), GameCommandListener {
                 gameView.queueEvent { renderer.performTackle(true) }
                 show("TACLE GLISSÉ")
             }
-            GameCommand.PRESSING_ON -> { pressing = true; renderer.setTacticalMovementMultiplier(mentalityMultiplier() * 1.12f); show("PRESSING ACTIVÉ") }
-            GameCommand.PRESSING_OFF -> { pressing = false; renderer.setTacticalMovementMultiplier(mentalityMultiplier()); show("PRESSING ARRÊTÉ") }
+            GameCommand.PRESSING_ON -> {
+                pressing = true
+                renderer.setPressingActive(true)
+                renderer.setTacticalMovementMultiplier(mentalityMultiplier() * 1.12f)
+                show("PRESSING ACTIVÉ")
+            }
+            GameCommand.PRESSING_OFF -> {
+                pressing = false
+                renderer.setPressingActive(false)
+                renderer.setTacticalMovementMultiplier(mentalityMultiplier())
+                show("PRESSING ARRÊTÉ")
+            }
             GameCommand.PLAN_DEFENSIVE -> setPlan("DÉFENSIF", .92f)
             GameCommand.PLAN_BALANCED -> setPlan("ÉQUILIBRÉ", 1f)
             GameCommand.PLAN_ATTACKING -> setPlan("OFFENSIF", 1.12f)
@@ -193,6 +204,7 @@ class GameActivity : Activity(), GameCommandListener {
 
     private fun setPlan(name: String, multiplier: Float) {
         clubProfile.setMentality(name)
+        renderer.setTacticalStyle((multiplier - 1f) * 8f)
         renderer.setTacticalMovementMultiplier(multiplier * if (pressing) 1.12f else 1f)
         show("PLAN DE JEU : $name")
     }
