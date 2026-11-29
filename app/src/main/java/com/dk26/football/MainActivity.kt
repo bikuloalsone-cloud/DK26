@@ -325,8 +325,6 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             bluePlayers[(currentIndex + 1).mod(bluePlayers.size)].matchPlayer
         } ?: return
         if (next === previous) return
-        // Ne laisse pas l'ancien joueur continuer à garder le ballon comme porteur invisible.
-        if (ballOwner === previous) ballOwner = null
         controlledPlayer = next
         controlledCollider = colliderByPlayerId[next.player.id]
         currentControlledAction = null
@@ -1229,6 +1227,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val keeperZ = (home.second + rushStep).coerceAtMost(-39f)
                 val diving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
                 moveCpu(entry, keeperX, keeperZ, if (diving) 8.2f else 4.8f)
+            } else if (ballOwner === player) {
+                // Un porteur bleu non sélectionné continue à progresser vers le but adverse.
+                moveCpu(entry, player.x, (player.z + 14f).coerceAtMost(48f), 4.9f)
             } else if (ballOwner?.team == TeamSide.RED && entry === nearestBlueDefender) {
                 // Le premier défenseur ferme le porteur adverse ; les autres gardent la ligne.
                 moveCpu(entry, ball.x, ball.z - 0.85f, 5.0f)
