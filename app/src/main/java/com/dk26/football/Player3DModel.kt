@@ -198,6 +198,9 @@ class Player3DModel private constructor(
                 bootsColor
             )
 
+            // Numéro, écusson et liserés de maillot générés à partir du vrai numéro du joueur.
+            parts.addAll(PlayerKitDetails.generate(player, shirtColor))
+
             val generated = GeneratedPlayerModel(
                 playerId = player.id,
                 parts = parts
