@@ -399,7 +399,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             BallVector3(
                 controlled.x,
                 ballPhysics.config.radius,
-                controlled.z - 0.25f
+                controlled.z + 0.25f
             ),
             controlledCollider?.velocity ?: BallVector3.ZERO
         )
@@ -850,7 +850,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                         0.42f,
                         matchPlayer.z
                     ),
-                    radius = if (matchPlayer.player.position == PlayerPosition.GOALKEEPER) 0.72f else 0.43f
+                    radius = if (matchPlayer.player.position == PlayerPosition.GOALKEEPER) 0.72f else 0.43f,
+                    playerId = matchPlayer.player.id
                 )
 
                 playerColliders.add(collider)
@@ -1936,6 +1937,16 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             players = playerColliders,
             goals = goalFrames
         )
+
+        // Une déviation par un adversaire modifie le dernier toucher réel,
+        // indispensable pour décider entre corner et six mètres.
+        events.lastOrNull {
+            it.type == BallEventType.PLAYER_COLLISION && it.playerId != null
+        }?.playerId?.let { playerId ->
+            animatedPlayers.firstOrNull { it.matchPlayer.player.id == playerId }?.let { toucher ->
+                lastBallTouchTeam = toucher.matchPlayer.team
+            }
+        }
 
         ballRotationDegrees = (ballRotationDegrees +
             ballPhysics.velocity.length() * deltaSeconds * 175f) % 360f
