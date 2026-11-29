@@ -187,6 +187,10 @@ class GameActivity : Activity(), GameCommandListener {
             GameCommand.SHOOT_PLACED -> kick("TIR PLACÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(aimX(), .62f) }
             GameCommand.SHOOT_CURVE -> kick("TIR ENROULÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(-aimX().coerceIn(-.85f, .85f), .75f) }
             GameCommand.SHOOT_VOLLEY -> kick("VOLÉE", SkillAction.AERIAL_DUEL) { renderer.shootBall(aimX(), .85f, SkillAction.AERIAL_DUEL) }
+            GameCommand.HEADER -> attemptAction(
+                "TÊTE RÉUSSIE",
+                "TÊTE IMPOSSIBLE • BALLON HORS DE PORTÉE"
+            ) { renderer.headerBall(aimX(), .62f) }
             GameCommand.SKILL_STEP_OVER -> performSkill(1, "PASSEMENT DE JAMBES")
             GameCommand.SKILL_ROULETTE -> performSkill(2, "ROULETTE")
             GameCommand.SKILL_ELASTICO -> performSkill(3, "ELASTICO")
