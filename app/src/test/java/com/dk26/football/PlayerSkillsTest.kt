@@ -99,4 +99,21 @@ class PlayerSkillsTest {
         assertEquals(standard.powerMultiplier, speedSpecialist.powerMultiplier, 0.0001f)
         assertEquals(standard.accuracyMultiplier, speedSpecialist.accuracyMultiplier, 0.0001f)
     }
+
+    @Test
+    fun longThrowPlayStyleImprovesThrowPowerWithoutAffectingNormalPlayers() {
+        val standard = PlayerSkills.getEffect(
+            profile(styles = emptySet()),
+            SkillAction.LONG_THROW
+        )
+        val specialist = PlayerSkills.getEffect(
+            profile(styles = setOf(PlayStyle.LONG_THROW)),
+            SkillAction.LONG_THROW
+        )
+
+        assertTrue(
+            "Long Throw doit augmenter la puissance de remise en jeu",
+            specialist.powerMultiplier > standard.powerMultiplier
+        )
+    }
 }
