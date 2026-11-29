@@ -48,6 +48,16 @@ object MatchTeamSetup {
             Slot(10,PlayerPosition.ATTACKING_MIDFIELDER,0f,8f),
             Slot(9,PlayerPosition.STRIKER,-10f,23f), Slot(11,PlayerPosition.STRIKER,10f,23f)
         ),
+        "4-2-2-2" to listOf(
+            Slot(1,PlayerPosition.GOALKEEPER,0f,-47f),
+            Slot(2,PlayerPosition.RIGHT_BACK,24f,-34f), Slot(4,PlayerPosition.CENTRE_BACK,8f,-35f),
+            Slot(5,PlayerPosition.CENTRE_BACK,-8f,-35f), Slot(3,PlayerPosition.LEFT_BACK,-24f,-34f),
+            Slot(6,PlayerPosition.DEFENSIVE_MIDFIELDER,-9f,-18f),
+            Slot(8,PlayerPosition.DEFENSIVE_MIDFIELDER,9f,-18f),
+            Slot(10,PlayerPosition.ATTACKING_MIDFIELDER,-17f,3f),
+            Slot(11,PlayerPosition.ATTACKING_MIDFIELDER,17f,3f),
+            Slot(9,PlayerPosition.STRIKER,-9f,23f), Slot(7,PlayerPosition.STRIKER,9f,23f)
+        ),
         "5-3-2" to listOf(
             Slot(1,PlayerPosition.GOALKEEPER,0f,-47f),
             Slot(2,PlayerPosition.RIGHT_BACK,26f,-34f), Slot(4,PlayerPosition.CENTRE_BACK,13f,-37f),
