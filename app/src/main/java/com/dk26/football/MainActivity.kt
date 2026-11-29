@@ -1047,6 +1047,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         val ball = ballPhysics.position
+        val wingBackFormation = MatchTeamSetup.currentFormation() in setOf("3-5-2", "5-3-2")
         val redTeamPlayers = animatedPlayers.filter {
             it.matchPlayer.team == TeamSide.RED
         }
@@ -1216,9 +1217,17 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 // Sans possession, l'attaquant reste derrière le ballon pour le presser.
                 moveCpu(entry, ball.x, ball.z + 0.8f, 5.4f)
             } else {
-                val forwardRun = if (player.player.position == PlayerPosition.STRIKER ||
+                val wideAttacker = player.player.position == PlayerPosition.STRIKER ||
                     player.player.position == PlayerPosition.LEFT_WINGER ||
-                    player.player.position == PlayerPosition.RIGHT_WINGER) 5.5f else 0f
+                    player.player.position == PlayerPosition.RIGHT_WINGER
+                val wingBack = wingBackFormation &&
+                    (player.player.position == PlayerPosition.LEFT_BACK ||
+                        player.player.position == PlayerPosition.RIGHT_BACK)
+                val forwardRun = when {
+                    wideAttacker -> 5.5f
+                    wingBack -> 4.0f
+                    else -> 0f
+                }
                 val targetX = home.first + (ball.x * 0.12f).coerceIn(-4f, 4f)
                 val targetZ = home.second - forwardRun +
                     ((ball.z - home.second) * 0.08f).coerceIn(-3f, 3f)
@@ -1261,14 +1270,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 moveCpu(entry, ball.x, ball.z - 0.85f, pressureSpeed)
             } else {
                 val lane = if (index % 2 == 0) -1f else 1f
+                val wingBack = wingBackFormation &&
+                    (player.player.position == PlayerPosition.LEFT_BACK ||
+                        player.player.position == PlayerPosition.RIGHT_BACK)
                 val isAttacker = player.player.position == PlayerPosition.STRIKER ||
                     player.player.position == PlayerPosition.LEFT_WINGER ||
                     player.player.position == PlayerPosition.RIGHT_WINGER ||
-                    player.player.position == PlayerPosition.ATTACKING_MIDFIELDER
+                    player.player.position == PlayerPosition.ATTACKING_MIDFIELDER ||
+                    wingBack
                 val targetX = (
                     home.first * 0.72f + ball.x * 0.28f + lane * (2.2f + tacticalIntent * 0.6f)
                 ).coerceIn(-29f, 29f)
-                val attackDepth = tacticalIntent * if (isAttacker) 5.5f else 2.5f
+                val attackDepth = tacticalIntent * if (isAttacker) 5.5f else 2.5f +
+                    if (wingBack) 3.5f else 0f
                 val targetZ = if (ballOwner?.team == TeamSide.RED) {
                     (home.second * 0.88f + ball.z * 0.12f + attackDepth * 0.35f).coerceIn(-46f, 46f)
                 } else {
