@@ -159,6 +159,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     )
 
     private val playerColliders = mutableListOf<BallPlayerCollider>()
+    private val colliderByPlayerId = HashMap<String, BallPlayerCollider>()
+    private val playerHomePositions = HashMap<String, Pair<Float, Float>>()
+    private var aiKickCooldown = 0f
 
     private var pitchLightCount = 0
     private var pitchDarkCount = 0
@@ -412,6 +415,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         animatedPlayers.clear()
         playerColliders.clear()
+        colliderByPlayerId.clear()
+        playerHomePositions.clear()
+        aiKickCooldown = 0f
 
         controlledPlayer = null
         controlledCollider = null
@@ -455,6 +461,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 )
 
                 playerColliders.add(collider)
+                colliderByPlayerId[matchPlayer.player.id] = collider
+                playerHomePositions[matchPlayer.player.id] = matchPlayer.x to matchPlayer.z
 
                 // Le dernier joueur de l'équipe bleue
                 // devient le joueur commandé.
@@ -560,12 +568,108 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     // -------------------------------------------------
+    // INTELLIGENCE ARTIFICIELLE DES ÉQUIPES CPU
+    // -------------------------------------------------
+
+    /**
+     * Les joueurs non contrôlés se replacent, proposent des solutions de passe
+     * et l'adversaire le plus proche presse le ballon. Le comportement reste
+     * volontairement léger pour préserver les téléphones modestes.
+     */
+    private fun updateCpuTeams(deltaSeconds: Float) {
+        val dt = deltaSeconds.coerceIn(0f, 0.05f)
+        if (dt <= 0f) return
+        aiKickCooldown = (aiKickCooldown - dt).coerceAtLeast(0f)
+
+        val ball = ballPhysics.position
+        val redPlayers = animatedPlayers.filter { it.matchPlayer.team == TeamSide.RED }
+        val blueSupport = animatedPlayers.filter {
+            it.matchPlayer.team == TeamSide.BLUE && it.matchPlayer !== controlledPlayer
+        }
+        val nearestRed = redPlayers.minByOrNull {
+            val dx = it.matchPlayer.x - ball.x
+            val dz = it.matchPlayer.z - ball.z
+            dx * dx + dz * dz
+        }
+
+        fun moveCpu(entry: AnimatedPlayer, targetX: Float, targetZ: Float, speedLimit: Float) {
+            val player = entry.matchPlayer
+            val dx = targetX - player.x
+            val dz = targetZ - player.z
+            val distance = kotlin.math.sqrt(dx * dx + dz * dz)
+            val maxStep = speedLimit * dt
+            if (distance > 0.08f) {
+                val step = distance.coerceAtMost(maxStep)
+                player.x = (player.x + dx / distance * step).coerceIn(-32f, 32f)
+                player.z = (player.z + dz / distance * step).coerceIn(-50f, 50f)
+                entry.matchPlayer.model.setAction(
+                    if (distance > 7f) PlayerAction.RUN else PlayerAction.WALK
+                )
+            } else {
+                entry.matchPlayer.model.setAction(PlayerAction.IDLE)
+            }
+            colliderByPlayerId[player.player.id]?.position =
+                BallVector3(player.x, 0.42f, player.z)
+        }
+
+        // L'équipe rouge : un joueur presse, les autres protègent les espaces.
+        redPlayers.forEach { entry ->
+            val player = entry.matchPlayer
+            val home = playerHomePositions[player.player.id] ?: (player.x to player.z)
+            if (entry === nearestRed) {
+                moveCpu(entry, ball.x, ball.z + 0.8f, 5.4f)
+            } else {
+                val forwardRun = if (player.player.position == PlayerPosition.STRIKER ||
+                    player.player.position == PlayerPosition.LEFT_WINGER ||
+                    player.player.position == PlayerPosition.RIGHT_WINGER) 5.5f else 0f
+                val targetX = home.first + (ball.x * 0.12f).coerceIn(-4f, 4f)
+                val targetZ = home.second + forwardRun +
+                    ((ball.z - home.second) * 0.08f).coerceIn(-3f, 3f)
+                moveCpu(entry, targetX, targetZ, 3.2f)
+            }
+        }
+
+        // Les coéquipiers bleus se démarquent autour du ballon sans quitter leur zone.
+        blueSupport.forEachIndexed { index, entry ->
+            val home = playerHomePositions[entry.matchPlayer.player.id]
+                ?: (entry.matchPlayer.x to entry.matchPlayer.z)
+            val lane = if (index % 2 == 0) -1f else 1f
+            val targetX = (home.first * 0.72f + ball.x * 0.28f + lane * 2.2f)
+                .coerceIn(-29f, 29f)
+            val targetZ = (home.second * 0.78f + (ball.z + 5f) * 0.22f)
+                .coerceIn(-46f, 46f)
+            moveCpu(entry, targetX, targetZ, 3.5f)
+        }
+
+        // L'adversaire tente une frappe lorsqu'il récupère le ballon près du but.
+        if (aiKickCooldown <= 0f && nearestRed != null) {
+            val dx = nearestRed.matchPlayer.x - ball.x
+            val dz = nearestRed.matchPlayer.z - ball.z
+            val closeEnough = dx * dx + dz * dz < 2.0f
+            val ballLow = ball.y < 1.8f
+            if (closeEnough && ballLow) {
+                val aimX = (-ball.x / 30f).coerceIn(-0.45f, 0.45f)
+                val isShootingRange = ball.z > 27f
+                val direction = BallVector3(aimX, 0f, 1f).normalized()
+                ballPhysics.kick(
+                    direction = direction,
+                    power = if (isShootingRange) 0.78f else 0.46f,
+                    lift = if (isShootingRange) 0.16f else 0.04f
+                )
+                aiKickCooldown = if (isShootingRange) 2.0f else 1.35f
+                nearestRed.matchPlayer.model.setAction(PlayerAction.SHOOT)
+            }
+        }
+    }
+
+    // -------------------------------------------------
     // ANIMATION DES 22 JOUEURS
     // -------------------------------------------------
 
     private fun updateAnimatedPlayers(deltaSeconds: Float) {
 
         updateControlledPlayer(deltaSeconds)
+        updateCpuTeams(deltaSeconds)
 
         val groups = LinkedHashMap<String, CpuPlayerBatch>()
 
