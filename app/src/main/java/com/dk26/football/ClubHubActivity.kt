@@ -40,7 +40,10 @@ class ClubHubActivity : Activity() {
         summary = label("", 14f, Color.WHITE).apply { setPadding(dp(12), dp(10), dp(12), dp(10)); background = panel() }
         content.addView(summary, wideParams())
         addSection("TACTIQUES ET IDENTITÉ")
-        addAction("FORMATION : ${profile.formation()}", "Choisir 4-2-3-1, 4-3-3 ou 3-5-2") { chooseFormation() }
+        addAction(
+            "FORMATION : ${profile.formation()}",
+            "4-2-3-1 • 4-3-3 • 3-5-2 • 4-4-2 • 4-1-2-1-2 • 5-3-2"
+        ) { chooseFormation() }
         addAction("MENTALITÉ : ${profile.mentality()}", "Défensif, équilibré ou offensif") { chooseMentality() }
         addAction("ENTRAÎNEUR : ${profile.managerName()}", "Personnaliser le nom du manager") { editManager() }
         addSection("INFRASTRUCTURES DU CLUB")
