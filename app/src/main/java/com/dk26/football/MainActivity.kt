@@ -14,6 +14,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import java.util.Locale
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -205,7 +206,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val key: String,
         val bufferId: Int,
         var vertexCount: Int,
-        val color: FloatArray
+        val color: FloatArray,
+        var stagingBuffer: FloatBuffer
     )
 
     private data class AnimatedPlayer(
@@ -1653,14 +1655,16 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
             if (gpuBatch == null) {
 
-                val bufferId = uploadDynamicGeometry(data, 0)
+                val upload = uploadDynamicGeometry(data, 0)
+                val bufferId = upload.first
 
                 if (bufferId != 0) {
                     gpuBatch = PlayerBatch(
                         key = key,
                         bufferId = bufferId,
                         vertexCount = data.size / 3,
-                        color = cpuBatch.color
+                        color = cpuBatch.color,
+                        stagingBuffer = upload.second
                     )
 
                     playerBatches.add(gpuBatch)
@@ -1668,7 +1672,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
             } else {
 
-                uploadDynamicGeometry(data, gpuBatch.bufferId)
+                val upload = uploadDynamicGeometry(
+                    data,
+                    gpuBatch.bufferId,
+                    gpuBatch.stagingBuffer
+                )
+                gpuBatch.stagingBuffer = upload.second
                 gpuBatch.vertexCount = data.size / 3
             }
         }
@@ -1676,47 +1685,61 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     private fun uploadDynamicGeometry(
         vertices: FloatArray,
-        existingBuffer: Int
-    ): Int {
-
-        if (vertices.isEmpty()) return existingBuffer
+        existingBuffer: Int,
+        existingStaging: FloatBuffer? = null
+    ): Pair<Int, FloatBuffer> {
 
         var bufferId = existingBuffer
+        if (vertices.isEmpty()) {
+            val emptyBuffer = existingStaging ?: ByteBuffer
+                .allocateDirect(3 * Float.SIZE_BYTES)
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer()
+            return bufferId to emptyBuffer
+        }
 
         if (bufferId == 0) {
             val ids = IntArray(1)
             GLES20.glGenBuffers(1, ids, 0)
             bufferId = ids[0]
         }
+        if (bufferId == 0) {
+            val fallback = existingStaging ?: ByteBuffer
+                .allocateDirect(vertices.size * Float.SIZE_BYTES)
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer()
+            return 0 to fallback
+        }
 
-        if (bufferId == 0) return 0
+        // Le FloatBuffer direct est conservé par lot GPU et redimensionné seulement si nécessaire.
+        var staging = existingStaging
+        if (staging == null || staging.capacity() < vertices.size) {
+            val nextCapacity = maxOf(
+                vertices.size,
+                (staging?.capacity() ?: 0) * 2
+            )
+            staging = ByteBuffer
+                .allocateDirect(nextCapacity * Float.SIZE_BYTES)
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer()
+        }
 
-        val buffer = ByteBuffer
-            .allocateDirect(vertices.size * Float.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder())
-            .asFloatBuffer()
+        staging.clear()
+        staging.put(vertices)
+        staging.position(0)
+        staging.limit(vertices.size)
 
-        buffer.put(vertices)
-        buffer.position(0)
-
-        GLES20.glBindBuffer(
-            GLES20.GL_ARRAY_BUFFER,
-            bufferId
-        )
-
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, bufferId)
         GLES20.glBufferData(
             GLES20.GL_ARRAY_BUFFER,
             vertices.size * Float.SIZE_BYTES,
-            buffer,
+            staging,
             GLES20.GL_DYNAMIC_DRAW
         )
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
 
-        GLES20.glBindBuffer(
-            GLES20.GL_ARRAY_BUFFER,
-            0
-        )
-
-        return bufferId
+        staging.clear()
+        return bufferId to staging
     }
 
     // -------------------------------------------------
