@@ -36,6 +36,7 @@ class GameActivity : Activity(), GameCommandListener {
     private var homeGoals = 0
     private var awayGoals = 0
     private var pressing = false
+    private var lastAimX = 0f
     private var resultRecorded = false
 
     private val tick = object : Runnable {
@@ -101,8 +102,14 @@ class GameActivity : Activity(), GameCommandListener {
 
         val stick = VirtualJoystickView(this).apply {
             onMove = { x, y ->
+                if (kotlin.math.abs(x) > 0.10f) lastAimX = x.coerceIn(-1f, 1f)
                 val multiplier = clubProfile.facilityBonus() * if (pressing) 1.12f else 1f
-                gameView.queueEvent { renderer.setMovementInput((x * multiplier).coerceIn(-1f, 1f), (y * multiplier).coerceIn(-1f, 1f)) }
+                gameView.queueEvent {
+                    renderer.setMovementInput(
+                        (x * multiplier).coerceIn(-1f, 1f),
+                        (y * multiplier).coerceIn(-1f, 1f)
+                    )
+                }
             }
         }
         root.addView(stick, FrameLayout.LayoutParams(dp(150), dp(150), Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(8), 0, 0, dp(8)) })
@@ -119,15 +126,15 @@ class GameActivity : Activity(), GameCommandListener {
 
     override fun onGameCommand(command: GameCommand) {
         when (command) {
-            GameCommand.PASS_SHORT -> kick("PASSE", SkillAction.QUICK_CONTROL) { renderer.passBall(0f, .35f) }
-            GameCommand.PASS_THROUGH -> kick("PASSE EN PROFONDEUR", SkillAction.THROUGH_PASS) { renderer.throughPassBall(0f, .55f) }
-            GameCommand.PASS_LONG -> kick("PASSE LONGUE", SkillAction.LONG_PASS) { renderer.longPassBall(0f, .72f) }
-            GameCommand.CROSS -> kick("CENTRE", SkillAction.LONG_PASS) { renderer.crossBall(.65f, .68f) }
-            GameCommand.SHOOT -> kick("TIR", SkillAction.FINESSE_SHOT) { renderer.shootBall(0f, .65f, SkillAction.FINESSE_SHOT) }
-            GameCommand.SHOOT_POWER -> kick("TIR PUISSANT", SkillAction.POWER_SHOT) { renderer.powerShotBall(0f, 1f) }
-            GameCommand.SHOOT_PLACED -> kick("TIR PLACÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(.25f, .62f) }
-            GameCommand.SHOOT_CURVE -> kick("TIR ENROULÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(-.40f, .75f) }
-            GameCommand.SHOOT_VOLLEY -> kick("VOLÉE", SkillAction.AERIAL_DUEL) { renderer.shootBall(0f, .85f, SkillAction.AERIAL_DUEL) }
+            GameCommand.PASS_SHORT -> kick("PASSE", SkillAction.QUICK_CONTROL) { renderer.passBall(aimX(), .35f) }
+            GameCommand.PASS_THROUGH -> kick("PASSE EN PROFONDEUR", SkillAction.THROUGH_PASS) { renderer.throughPassBall(aimX(), .55f) }
+            GameCommand.PASS_LONG -> kick("PASSE LONGUE", SkillAction.LONG_PASS) { renderer.longPassBall(aimX(), .72f) }
+            GameCommand.CROSS -> kick("CENTRE", SkillAction.LONG_PASS) { renderer.crossBall(aimX(), .68f) }
+            GameCommand.SHOOT -> kick("TIR", SkillAction.FINESSE_SHOT) { renderer.shootBall(aimX(), .65f, SkillAction.FINESSE_SHOT) }
+            GameCommand.SHOOT_POWER -> kick("TIR PUISSANT", SkillAction.POWER_SHOT) { renderer.powerShotBall(aimX(), 1f) }
+            GameCommand.SHOOT_PLACED -> kick("TIR PLACÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(aimX(), .62f) }
+            GameCommand.SHOOT_CURVE -> kick("TIR ENROULÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(-aimX().coerceIn(-.85f, .85f), .75f) }
+            GameCommand.SHOOT_VOLLEY -> kick("VOLÉE", SkillAction.AERIAL_DUEL) { renderer.shootBall(aimX(), .85f, SkillAction.AERIAL_DUEL) }
             GameCommand.SKILL_STEP_OVER -> performSkill(1, "PASSEMENT DE JAMBES")
             GameCommand.SKILL_ROULETTE -> performSkill(2, "ROULETTE")
             GameCommand.SKILL_ELASTICO -> performSkill(3, "ELASTICO")
@@ -152,6 +159,8 @@ class GameActivity : Activity(), GameCommandListener {
             GameCommand.END_MATCH -> finishMatch()
         }
     }
+
+    private fun aimX(): Float = (lastAimX * 0.78f).coerceIn(-0.72f, 0.72f)
 
     private fun setPlan(name: String, multiplier: Float) {
         clubProfile.setMentality(name)
