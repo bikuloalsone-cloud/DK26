@@ -103,7 +103,7 @@ class GameActivity : Activity(), GameCommandListener {
                 if (!isFinishing && ::staminaText.isInitialized && ::staminaBar.isInitialized) {
                     val percent = (staminaRatio.coerceIn(0f, 1f) * 100f).toInt()
                     staminaBar.progress = percent
-                    staminaText.text = "ÉNERGIE $percent% • $action"
+                    staminaText.text = "$playerName • ${action.replace('_', ' ')} • ENDURANCE $percent%"
                 }
             }
         }
