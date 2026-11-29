@@ -16,7 +16,7 @@ interface GameCommandListener {
 enum class GameCommand {
     PASS_SHORT, PASS_THROUGH, PASS_LONG, CROSS,
     SHOOT, SHOOT_POWER, SHOOT_PLACED, SHOOT_CURVE, SHOOT_VOLLEY,
-    TACKLE_STANDING, TACKLE_SLIDE, PRESSING_ON, PRESSING_OFF,
+    TACKLE_STANDING, TACKLE_SLIDE, SKILL_STEP_OVER, SKILL_ROULETTE, SKILL_ELASTICO, SKILL_RAINBOW, PRESSING_ON, PRESSING_OFF,
     PLAN_DEFENSIVE, PLAN_BALANCED, PLAN_ATTACKING, SWITCH_PLAYER, END_MATCH
 }
 
@@ -51,6 +51,8 @@ class GameControlsOverlay(context: Context, listener: GameCommandListener) : Fra
         addRow("TIR" to GameCommand.SHOOT, "PUISSANT" to GameCommand.SHOOT_POWER)
         addRow("PLACÉ" to GameCommand.SHOOT_PLACED, "ENROULÉ" to GameCommand.SHOOT_CURVE)
         addRow("VOLÉE" to GameCommand.SHOOT_VOLLEY, "TACLE" to GameCommand.TACKLE_STANDING)
+        addRow("PASSEMENT" to GameCommand.SKILL_STEP_OVER, "ROULETTE" to GameCommand.SKILL_ROULETTE)
+        addRow("ELASTICO" to GameCommand.SKILL_ELASTICO, "SOMBRERO" to GameCommand.SKILL_RAINBOW)
         addRow("GLISSADE" to GameCommand.TACKLE_SLIDE, "PRESSING" to GameCommand.PRESSING_ON)
         addRow("STOP PRESS" to GameCommand.PRESSING_OFF, "DÉFENSIF" to GameCommand.PLAN_DEFENSIVE)
         addRow("ÉQUILIBRÉ" to GameCommand.PLAN_BALANCED, "OFFENSIF" to GameCommand.PLAN_ATTACKING)
