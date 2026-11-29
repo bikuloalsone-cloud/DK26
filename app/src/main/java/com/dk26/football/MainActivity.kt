@@ -191,6 +191,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var cameraInitialized = false
     private val stunnedCpuSeconds = HashMap<String, Float>()
     private val goalkeeperDiveSeconds = HashMap<String, Float>()
+    private val goalkeeperDiveDirections = HashMap<String, Float>()
     private val staminaByPlayerId = HashMap<String, Float>()
     private var developmentBonuses: Map<String, Map<SkillAction, Int>> = emptyMap()
 
@@ -748,6 +749,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         ballOwner = null
         stunnedCpuSeconds.clear()
         goalkeeperDiveSeconds.clear()
+        goalkeeperDiveDirections.clear()
         staminaByPlayerId.clear()
 
         controlledPlayer = null
@@ -951,7 +953,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val diveIterator = goalkeeperDiveSeconds.keys.toList()
         diveIterator.forEach { id ->
             val left = (goalkeeperDiveSeconds[id] ?: 0f) - dt
-            if (left <= 0f) goalkeeperDiveSeconds.remove(id) else goalkeeperDiveSeconds[id] = left
+            if (left <= 0f) {
+                goalkeeperDiveSeconds.remove(id)
+                goalkeeperDiveDirections.remove(id)
+            } else goalkeeperDiveSeconds[id] = left
         }
 
         val ball = ballPhysics.position
@@ -1030,13 +1035,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 // Le gardien ajuste sa ligne, anticipe les frappes et peut sortir sur le ballon.
                 val gk = PlayerSkills.createProfile(player.player)
                 val rush = PlayStyle.RUSH_OUT in gk.playStyles
+                val redTimeToLine = if (kotlin.math.abs(ballPhysics.velocity.z) > 0.2f) {
+                    ((52.0f - ball.z) / ballPhysics.velocity.z).coerceIn(0f, 1.25f)
+                } else 0f
+                val predictedCrossingX = (ball.x + ballPhysics.velocity.x * redTimeToLine).coerceIn(-3.4f, 3.4f)
                 val danger = ball.z > 37f && ballPhysics.velocity.z > 0.8f && ball.y < 3.2f
                 if (danger && (goalkeeperDiveSeconds[player.player.id] ?: 0f) <= 0f) {
                     val reflexEffect = PlayerSkills.getEffect(gk, SkillAction.REFLEX_SAVE)
                     goalkeeperDiveSeconds[player.player.id] =
                         (0.30f + reflexEffect.speedMultiplier.coerceIn(0.8f, 1.6f) * 0.38f).coerceIn(0.58f, 0.92f)
+                    goalkeeperDiveDirections[player.player.id] = if (predictedCrossingX >= player.x) 1f else -1f
                 }
-                val keeperX = (ball.x * 0.82f).coerceIn(-3.35f, 3.35f)
+                val keeperDiving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
+                val keeperX = if (keeperDiving) predictedCrossingX else (ball.x * 0.82f).coerceIn(-3.35f, 3.35f)
                 val rushStep = if (rush && ball.z > 34f && ball.z < 45f) 5.2f else 3.6f
                 val keeperZ = (home.second - rushStep).coerceAtLeast(39f)
                 val diving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
@@ -1062,13 +1073,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             if (player.player.position == PlayerPosition.GOALKEEPER) {
                 val gk = PlayerSkills.createProfile(player.player)
                 val rush = PlayStyle.RUSH_OUT in gk.playStyles
+                val blueTimeToLine = if (kotlin.math.abs(ballPhysics.velocity.z) > 0.2f) {
+                    ((-52.0f - ball.z) / ballPhysics.velocity.z).coerceIn(0f, 1.25f)
+                } else 0f
+                val predictedCrossingX = (ball.x + ballPhysics.velocity.x * blueTimeToLine).coerceIn(-3.4f, 3.4f)
                 val danger = ball.z < -37f && ballPhysics.velocity.z < -0.8f && ball.y < 3.2f
                 if (danger && (goalkeeperDiveSeconds[player.player.id] ?: 0f) <= 0f) {
                     val reflexEffect = PlayerSkills.getEffect(gk, SkillAction.REFLEX_SAVE)
                     goalkeeperDiveSeconds[player.player.id] =
                         (0.30f + reflexEffect.speedMultiplier.coerceIn(0.8f, 1.6f) * 0.38f).coerceIn(0.58f, 0.92f)
+                    goalkeeperDiveDirections[player.player.id] = if (predictedCrossingX >= player.x) 1f else -1f
                 }
-                val keeperX = (ball.x * 0.82f).coerceIn(-3.35f, 3.35f)
+                val keeperDiving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
+                val keeperX = if (keeperDiving) predictedCrossingX else (ball.x * 0.82f).coerceIn(-3.35f, 3.35f)
                 val rushStep = if (rush && ball.z < -34f && ball.z > -45f) 5.2f else 3.6f
                 val keeperZ = (home.second + rushStep).coerceAtMost(-39f)
                 val diving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
@@ -1183,9 +1200,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                     0.85f
                 }
 
+            val animationDirection = when {
+                matchPlayer.player.position == PlayerPosition.GOALKEEPER ->
+                    goalkeeperDiveDirections[matchPlayer.player.id] ?: 0f
+                matchPlayer === controlledPlayer && skillMoveAnimationRemaining > 0f ->
+                    if (skillMoveBallOffsetX >= 0f) 1f else -1f
+                matchPlayer === controlledPlayer -> movementInputX
+                else -> (colliderByPlayerId[matchPlayer.player.id]?.velocity?.x ?: 0f)
+                    .div(6f).coerceIn(-1f, 1f)
+            }
             model.update(
                 deltaSeconds = deltaSeconds,
-                movementSpeed = movementSpeed
+                movementSpeed = movementSpeed,
+                direction = animationDirection
             )
 
             val animatedBones = model.animatedBones
