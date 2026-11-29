@@ -17,7 +17,7 @@ enum class GameCommand {
     PASS_SHORT, PASS_THROUGH, PASS_LONG, CROSS,
     SHOOT, SHOOT_POWER, SHOOT_PLACED, SHOOT_CURVE, SHOOT_VOLLEY,
     TACKLE_STANDING, TACKLE_SLIDE, SKILL_STEP_OVER, SKILL_ROULETTE, SKILL_ELASTICO, SKILL_RAINBOW,
-    SKILL_BALL_ROLL, SKILL_HEEL_TO_HEEL, SKILL_DRAG_BACK, PRESSING_ON, PRESSING_OFF,
+    SKILL_BALL_ROLL, SKILL_HEEL_TO_HEEL, SKILL_DRAG_BACK, HEADER, PRESSING_ON, PRESSING_OFF,
     PLAN_DEFENSIVE, PLAN_BALANCED, PLAN_ATTACKING, SWITCH_PLAYER, END_MATCH
 }
 
@@ -51,11 +51,12 @@ class GameControlsOverlay(context: Context, listener: GameCommandListener) : Fra
         addRow("LONGUE" to GameCommand.PASS_LONG, "CENTRE" to GameCommand.CROSS)
         addRow("TIR" to GameCommand.SHOOT, "PUISSANT" to GameCommand.SHOOT_POWER)
         addRow("PLACÉ" to GameCommand.SHOOT_PLACED, "ENROULÉ" to GameCommand.SHOOT_CURVE)
-        addRow("VOLÉE" to GameCommand.SHOOT_VOLLEY, "TACLE" to GameCommand.TACKLE_STANDING)
+        addRow("VOLÉE" to GameCommand.SHOOT_VOLLEY, "TÊTE" to GameCommand.HEADER)
+        addRow("TACLE" to GameCommand.TACKLE_STANDING, "GLISSADE" to GameCommand.TACKLE_SLIDE)
         addRow("PASSEMENT" to GameCommand.SKILL_STEP_OVER, "ROULETTE" to GameCommand.SKILL_ROULETTE)
         addRow("ELASTICO" to GameCommand.SKILL_ELASTICO, "SOMBRERO" to GameCommand.SKILL_RAINBOW)
         addRow("BALL ROLL" to GameCommand.SKILL_BALL_ROLL, "TALON-TALON" to GameCommand.SKILL_HEEL_TO_HEEL)
-        addRow("DRAG BACK" to GameCommand.SKILL_DRAG_BACK, "GLISSADE" to GameCommand.TACKLE_SLIDE)
+        addRow("DRAG BACK" to GameCommand.SKILL_DRAG_BACK, "—" to GameCommand.SKILL_DRAG_BACK)
         addRow("PRESSING" to GameCommand.PRESSING_ON, "STOP PRESS" to GameCommand.PRESSING_OFF)
         addRow("DÉFENSIF" to GameCommand.PLAN_DEFENSIVE, "ÉQUILIBRÉ" to GameCommand.PLAN_BALANCED)
         addRow("OFFENSIF" to GameCommand.PLAN_ATTACKING, "CHANGER JOUEUR" to GameCommand.SWITCH_PLAYER)
