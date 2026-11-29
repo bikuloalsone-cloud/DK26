@@ -144,6 +144,7 @@ class PlayerAnimationController {
         var torsoTurn = 0f
         var jumpHeight = 0f
         var defensiveLean = 0f
+        var bodyShiftX = 0f
 
         when (currentAction) {
 
@@ -350,6 +351,7 @@ class PlayerAnimationController {
                 rightArm = -0.95f * if (turnDirection > 0f) 1f else 0.55f
                 torsoLean = 0.22f
                 torsoTurn = turnDirection * 0.70f
+                bodyShiftX = turnDirection * dive * 0.42f
                 jumpHeight = dive * 0.16f
             }
 
@@ -456,6 +458,7 @@ class PlayerAnimationController {
                 rotationX = torsoLean,
                 rotationY = torsoTurn,
                 rotationZ = doubleWave * 0.02f,
+                offsetX = bodyShiftX,
                 offsetY = jumpHeight + breathing
             ),
 
