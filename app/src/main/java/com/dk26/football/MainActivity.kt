@@ -195,6 +195,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val offsidePlayersAtPass = HashSet<String>()
     private var offsideTeamAtPass: TeamSide? = null
     private var offsideExemptRestartTeam: TeamSide? = null
+    private var pendingThrowInPlayer: MatchPlayer? = null
+    private var throwInRemaining = 0f
+    private val scriptedPlayerActions = HashMap<String, Pair<PlayerAction, Float>>()
     private var goalCelebrationRemaining = 0f
     private var pendingGoalRestart: TeamSide? = null
     private var cameraX = 0f
@@ -1485,10 +1488,27 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     private fun updateAnimatedPlayers(deltaSeconds: Float) {
 
-        updateControlledPlayer(deltaSeconds)
-        updateCpuTeams(deltaSeconds)
-        if (goalCelebrationRemaining <= 0f) {
+        if (goalCelebrationRemaining <= 0f && pendingThrowInPlayer == null) {
+            updateControlledPlayer(deltaSeconds)
+            updateCpuTeams(deltaSeconds)
             resolvePlayerCollisions()
+        } else if (pendingThrowInPlayer != null) {
+            pendingThrowInPlayer?.model?.setAction(PlayerAction.THROW_IN)
+        }
+
+        // Les animations scénarisées (ex. lancer de touche) résistent
+        // aux changements d'action de l'IA pendant leur courte séquence.
+        val scriptedIds = scriptedPlayerActions.keys.toList()
+        scriptedIds.forEach { id ->
+            val current = scriptedPlayerActions[id] ?: return@forEach
+            val remaining = current.second - deltaSeconds.coerceAtLeast(0f)
+            if (remaining <= 0f) {
+                scriptedPlayerActions.remove(id)
+            } else {
+                scriptedPlayerActions[id] = current.first to remaining
+                animatedPlayers.firstOrNull { it.matchPlayer.player.id == id }
+                    ?.matchPlayer?.model?.setAction(current.first)
+            }
         }
 
         // Réutilise les lots CPU entre les images pour limiter le garbage collector.
@@ -1984,6 +2004,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         clearOffsidePhase()
         offsideExemptRestartTeam = null
+        pendingThrowInPlayer = null
+        throwInRemaining = 0f
         ballOwner = restartPlayer
         lastBallTouchTeam = restartTeam
         ballPhysics.reset(
@@ -2174,6 +2196,49 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             return
         }
 
+        val thrower = pendingThrowInPlayer
+        if (thrower != null) {
+            throwInRemaining = (throwInRemaining - deltaSeconds.coerceAtLeast(0f)).coerceAtLeast(0f)
+            val attackDirection = if (thrower.team == TeamSide.BLUE) 1f else -1f
+            val handBallPosition = BallVector3(
+                thrower.x,
+                1.72f,
+                thrower.z + attackDirection * 0.32f
+            )
+            ballPhysics.reset(handBallPosition)
+
+            if (throwInRemaining <= 0f) {
+                val teammates = animatedPlayers.filter {
+                    it.matchPlayer.team == thrower.team &&
+                        it.matchPlayer !== thrower &&
+                        it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+                }
+                val receiver = teammates.minByOrNull {
+                    val dx = it.matchPlayer.x - thrower.x
+                    val dz = it.matchPlayer.z - thrower.z
+                    val forwardPenalty = if ((it.matchPlayer.z - thrower.z) * attackDirection < 0f) 8f else 0f
+                    dx * dx + dz * dz + forwardPenalty
+                }
+                val direction = if (receiver != null) {
+                    BallVector3(
+                        receiver.matchPlayer.x - thrower.x,
+                        0.26f,
+                        receiver.matchPlayer.z - thrower.z
+                    ).normalized()
+                } else {
+                    BallVector3(0f, 0.26f, attackDirection).normalized()
+                }
+                lastBallTouchTeam = thrower.team
+                offsideExemptRestartTeam = thrower.team
+                ballOwner = null
+                ballPhysics.kick(direction, 0.42f, 0.42f)
+                thrower.model.setAction(PlayerAction.THROW_IN)
+                scriptedPlayerActions[thrower.player.id] = PlayerAction.THROW_IN to 0.78f
+                pendingThrowInPlayer = null
+            }
+            return
+        }
+
         updateBallPossession(deltaSeconds)
 
         val events = ballPhysics.update(
@@ -2290,10 +2355,27 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             velocity = BallVector3.ZERO
         }
 
-        ballOwner = restartPlayer
         lastBallTouchTeam = side
         goalkeeperPossessionSeconds = 0f
-        ballPhysics.reset(restartPosition)
+        scriptedPlayerActions.clear()
+        if (decision.type == MatchRestartType.THROW_IN) {
+            pendingThrowInPlayer = restartPlayer
+            throwInRemaining = 0.72f
+            ballOwner = null
+            ballPhysics.reset(
+                BallVector3(
+                    restartPlayer.x,
+                    1.72f,
+                    restartPlayer.z + attackDirection * 0.32f
+                )
+            )
+            restartPlayer.model.setAction(PlayerAction.THROW_IN)
+        } else {
+            pendingThrowInPlayer = null
+            throwInRemaining = 0f
+            ballOwner = restartPlayer
+            ballPhysics.reset(restartPosition)
+        }
         aiKickCooldown = 0.65f
         cpuTackleCooldown = 0.65f
         controlledVelocityX = 0f
@@ -2330,6 +2412,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private fun resetForKickoff(scoringSide: TeamSide) {
         clearOffsidePhase()
         offsideExemptRestartTeam = null
+        pendingThrowInPlayer = null
+        throwInRemaining = 0f
+        scriptedPlayerActions.clear()
         goalCelebrationRemaining = 0f
         pendingGoalRestart = null
         animatedPlayers.forEach { entry ->
