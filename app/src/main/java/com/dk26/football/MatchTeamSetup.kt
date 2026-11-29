@@ -67,6 +67,10 @@ object MatchTeamSetup {
         userRoster=owned.take(11); difficulty=level
         selectedFormation=formationSlots.keys.firstOrNull { it==formation } ?: "4-2-3-1"
     }
+    /** Données immuables utilisées par les tests de formation et l'écran tactique. */
+    fun formationShirtNumbers(): Map<String, List<Int>> =
+        formationSlots.mapValues { (_, slots) -> slots.map { it.number } }
+
     fun aiIntensity(): Float = when (difficulty) {
         MatchSetup.Difficulty.EASY -> 0.82f
         MatchSetup.Difficulty.NORMAL -> 1f
