@@ -302,10 +302,23 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
         }
         if (bluePlayers.isEmpty()) return
-        val currentIndex = bluePlayers.indexOfFirst { it.matchPlayer === controlledPlayer }
-        val next = bluePlayers[(currentIndex + 1).mod(bluePlayers.size)]
-        controlledPlayer = next.matchPlayer
-        controlledCollider = colliderByPlayerId[next.matchPlayer.player.id]
+        val previous = controlledPlayer
+        val next = if (ballOwner?.team == TeamSide.RED) {
+            // En phase défensive, sélectionne le défenseur disponible le plus proche du ballon.
+            bluePlayers.minByOrNull {
+                val dx = it.matchPlayer.x - ballPhysics.position.x
+                val dz = it.matchPlayer.z - ballPhysics.position.z
+                dx * dx + dz * dz
+            }?.matchPlayer
+        } else {
+            val currentIndex = bluePlayers.indexOfFirst { it.matchPlayer === previous }
+            bluePlayers[(currentIndex + 1).mod(bluePlayers.size)].matchPlayer
+        } ?: return
+        if (next === previous) return
+        // Ne laisse pas l'ancien joueur continuer à garder le ballon comme porteur invisible.
+        if (ballOwner === previous) ballOwner = null
+        controlledPlayer = next
+        controlledCollider = colliderByPlayerId[next.player.id]
         currentControlledAction = null
         movementInputX = 0f
         movementInputY = 0f
@@ -967,6 +980,13 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val blueSupport = animatedPlayers.filter {
             it.matchPlayer.team == TeamSide.BLUE && it.matchPlayer !== controlledPlayer
         }
+        val nearestBlueDefender = blueSupport
+            .filter { it.matchPlayer.player.position != PlayerPosition.GOALKEEPER }
+            .minByOrNull {
+                val dx = it.matchPlayer.x - ball.x
+                val dz = it.matchPlayer.z - ball.z
+                dx * dx + dz * dz
+            }
         val nearestRed = redPlayers.minByOrNull {
             val dx = it.matchPlayer.x - ball.x
             val dz = it.matchPlayer.z - ball.z
@@ -1090,12 +1110,18 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val keeperZ = (home.second + rushStep).coerceAtMost(-39f)
                 val diving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
                 moveCpu(entry, keeperX, keeperZ, if (diving) 8.2f else 4.8f)
+            } else if (ballOwner?.team == TeamSide.RED && entry === nearestBlueDefender) {
+                // Le premier défenseur ferme le porteur adverse ; les autres gardent la ligne.
+                moveCpu(entry, ball.x, ball.z - 0.85f, 5.0f)
             } else {
                 val lane = if (index % 2 == 0) -1f else 1f
                 val targetX = (home.first * 0.72f + ball.x * 0.28f + lane * 2.2f)
                     .coerceIn(-29f, 29f)
-                val targetZ = (home.second * 0.78f + (ball.z + 5f) * 0.22f)
-                    .coerceIn(-46f, 46f)
+                val targetZ = if (ballOwner?.team == TeamSide.RED) {
+                    (home.second * 0.88f + ball.z * 0.12f).coerceIn(-46f, 46f)
+                } else {
+                    (home.second * 0.78f + (ball.z + 5f) * 0.22f).coerceIn(-46f, 46f)
+                }
                 moveCpu(entry, targetX, targetZ, 3.5f)
             }
         }
@@ -1713,6 +1739,25 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                     nearest.matchPlayer.model.setAction(PlayerAction.FIRST_TOUCH)
                     if (nearest.matchPlayer === controlledPlayer) {
                         playControlledAction(PlayerAction.FIRST_TOUCH, 0.40f)
+                    } else if (nearest.matchPlayer.team == TeamSide.RED) {
+                        // Bascule automatiquement sur le joueur bleu le mieux placé en défense.
+                        val defender = animatedPlayers
+                            .filter {
+                                it.matchPlayer.team == TeamSide.BLUE &&
+                                    it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+                            }
+                            .minByOrNull {
+                                val sx = it.matchPlayer.x - ball.x
+                                val sz = it.matchPlayer.z - ball.z
+                                sx * sx + sz * sz
+                            }
+                        if (defender != null) {
+                            controlledPlayer = defender.matchPlayer
+                            controlledCollider = colliderByPlayerId[defender.matchPlayer.player.id]
+                            currentControlledAction = null
+                            movementInputX = 0f
+                            movementInputY = 0f
+                        }
                     }
                 }
             }
