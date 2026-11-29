@@ -119,6 +119,10 @@ class GameActivity : Activity(), GameCommandListener {
             GameCommand.SHOOT_PLACED -> kick("TIR PLACÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(.25f, modified(SkillAction.FINESSE_SHOT, .62f)) }
             GameCommand.SHOOT_CURVE -> kick("TIR ENROULÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(-.40f, modified(SkillAction.FINESSE_SHOT, .75f)) }
             GameCommand.SHOOT_VOLLEY -> kick("VOLÉE", SkillAction.AERIAL_DUEL) { renderer.shootBall(0f, modified(SkillAction.AERIAL_DUEL, .85f)) }
+            GameCommand.SKILL_STEP_OVER -> performSkill(1, "PASSEMENT DE JAMBES")
+            GameCommand.SKILL_ROULETTE -> performSkill(2, "ROULETTE")
+            GameCommand.SKILL_ELASTICO -> performSkill(3, "ELASTICO")
+            GameCommand.SKILL_RAINBOW -> performSkill(4, "SOMBRERO")
             GameCommand.TACKLE_STANDING -> {
                 gameView.queueEvent { renderer.performTackle(false) }
                 show("TACLE DEBOUT")
@@ -144,6 +148,11 @@ class GameActivity : Activity(), GameCommandListener {
         clubProfile.setMentality(name)
         renderer.setTacticalMovementMultiplier(multiplier * if (pressing) 1.12f else 1f)
         show("PLAN DE JEU : $name")
+    }
+
+    private fun performSkill(move: Int, label: String) {
+        gameView.queueEvent { renderer.performSkillMove(move) }
+        show("$label • geste technique")
     }
 
     private fun modified(action: SkillAction, base: Float): Float = MatchPlayerLoadout.power(this, action, base)
