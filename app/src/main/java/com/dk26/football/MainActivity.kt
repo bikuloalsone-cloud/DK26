@@ -317,10 +317,24 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val ballDx = opponent.matchPlayer.x - ballPhysics.position.x
         val ballDz = opponent.matchPlayer.z - ballPhysics.position.z
         val ballDistance = kotlin.math.sqrt(ballDx * ballDx + ballDz * ballDz)
-        val reach = if (slide) 4.2f else 2.7f
+        val attributes = controlled.player.attributes
+        val tackleRating = if (slide) attributes.slidingTackle else attributes.standingTackle
+        val tackleEffect = controlledSkillEffect(SkillAction.POWER_TACKLE)
+        val styleBonus = if (PlayStyle.POWER_TACKLE in controlled.player.playStyles) 0.10f else 0f
+        val tackleQuality = (0.55f + tackleRating / 250f + styleBonus +
+            ((tackleEffect?.accuracyMultiplier ?: 1f) - 1f) * 0.10f).coerceIn(0.52f, 0.96f)
+        val reach = (if (slide) 3.25f else 2.25f) + tackleRating / 100f * 0.90f
         val ballReach = if (slide) 3.2f else 2.0f
         tackleCooldown = if (slide) 1.35f else 0.85f
         if (playerDistance > reach || ballDistance > ballReach) return false
+        val roll = (System.nanoTime() % 1000L).toFloat() / 1000f
+        if (roll > tackleQuality) {
+            controlled.model.setAction(if (slide) PlayerAction.SLIDE_TACKLE else PlayerAction.DEFEND)
+            skillMoveAnimationAction = if (slide) PlayerAction.SLIDE_TACKLE else PlayerAction.DEFEND
+            skillMoveAnimationRemaining = if (slide) 0.76f else 0.42f
+            currentControlledAction = skillMoveAnimationAction
+            return false
+        }
         val clearance = BallVector3(
             (-playerDx * 0.08f).coerceIn(-0.25f, 0.25f),
             0f,
@@ -330,6 +344,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         ballPhysics.kick(clearance, if (slide) 0.48f else 0.36f, 0.025f)
         skillMoveAnimationAction = if (slide) PlayerAction.SLIDE_TACKLE else PlayerAction.DEFEND
         skillMoveAnimationRemaining = if (slide) 0.76f else 0.42f
+        skillMoveElapsed = 0f
         controlled.model.setAction(skillMoveAnimationAction)
         currentControlledAction = skillMoveAnimationAction
         opponent.matchPlayer.model.setAction(PlayerAction.TURN)
@@ -824,7 +839,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
         val profile = PlayerSkills.createProfile(player.player)
         val speedRating = (0.88f + profile.speed / 650f).coerceIn(0.94f, 1.06f)
-        val speedStyle = if (PlayStyle.SPEED_BURST in profile.playStyles) 1.08f else 1f
+        val speedStyle = if (inputLength > 0.86f && PlayStyle.SPEED_BURST in profile.playStyles) 1.08f else 1f
         val action = when {
             skillMoveAnimationRemaining > 0f -> skillMoveAnimationAction
             inputLength < 0.08f -> PlayerAction.IDLE
