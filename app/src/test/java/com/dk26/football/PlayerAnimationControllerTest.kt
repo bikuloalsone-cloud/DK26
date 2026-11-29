@@ -116,7 +116,7 @@ class PlayerAnimationControllerTest {
         controller.setAction(PlayerAction.HEADER)
 
         val pose = controller.update(
-            deltaSeconds = 0.17f,
+            deltaSeconds = 0.24f,
             movementSpeed = 1f,
             direction = 0.45f
         )
