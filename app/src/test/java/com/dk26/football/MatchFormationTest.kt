@@ -1,0 +1,25 @@
+package com.dk26.football
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MatchFormationTest {
+
+    @Test
+    fun everySupportedFormationHasElevenUniqueShirtNumbers() {
+        val formations = MatchTeamSetup.formationShirtNumbers()
+
+        assertEquals(6, formations.size)
+        formations.forEach { (name, numbers) ->
+            assertEquals("$name doit aligner onze joueurs", 11, numbers.size)
+            assertEquals("$name doit avoir onze numéros uniques", 11, numbers.toSet().size)
+        }
+    }
+
+    @Test
+    fun tacticalFormationChoicesAreAllAvailable() {
+        val names = MatchTeamSetup.formationShirtNumbers().keys
+        assertTrue(names.containsAll(ClubProfile.FORMATIONS))
+    }
+}
