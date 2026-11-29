@@ -12,7 +12,7 @@ class PackEconomy(context: Context) {
         val cost: Long get() = PACK_COST
     }
     data class PackResult(val players: List<MarketOffer>, val duplicateCoins: Long, val balance: Long)
-    fun gems(): Long = readLong(KEY_GEMS, STARTING_GEMS).coerceIn(0L, MAX_CURRENCY)
+    fun gems(): Long { val value = readLong(KEY_GEMS, STARTING_GEMS); if (value > 1_000_000L) { prefs.edit().putLong(KEY_GEMS, STARTING_GEMS).apply(); return STARTING_GEMS }; return value.coerceAtLeast(0L) }
     fun coins(): Long = readLong(KEY_COINS, 0L).coerceAtLeast(0L)
     fun ownedIds(): Set<String> = readIds(KEY_OWNED).toSet()
     fun collection(): List<String> = readIds(KEY_COLLECTION)
