@@ -158,4 +158,58 @@ class BallPhysicsTest {
             events.any { it.type == BallEventType.GOAL }
         )
     }
+
+    @Test
+    fun outfieldCapsuleCanInterceptAnAerialBall() {
+        val physics = BallPhysics()
+        physics.reset(BallVector3(0f, 1.20f, 0.30f))
+        physics.kick(BallVector3(0f, 0f, -1f), power = 0.10f, lift = 0f)
+        val defender = BallPlayerCollider(
+            position = BallVector3(0f, 0.78f, 0f),
+            radius = 0.32f,
+            playerId = "defender-aerial",
+            halfHeight = 0.48f
+        )
+
+        val events = physics.update(
+            deltaSeconds = 0.05f,
+            players = listOf(defender),
+            goals = goalFrames()
+        )
+
+        assertTrue(
+            "Le corps du défenseur doit pouvoir dévier une passe aérienne",
+            events.any {
+                it.type == BallEventType.PLAYER_COLLISION &&
+                    it.playerId == "defender-aerial"
+            }
+        )
+    }
+
+    @Test
+    fun outfieldCapsuleStillControlsLowGroundBalls() {
+        val physics = BallPhysics()
+        physics.reset(BallVector3(0f, 0.11f, 0.30f))
+        physics.kick(BallVector3(0f, 0f, -1f), power = 0.10f, lift = 0f)
+        val defender = BallPlayerCollider(
+            position = BallVector3(0f, 0.78f, 0f),
+            radius = 0.32f,
+            playerId = "defender-ground",
+            halfHeight = 0.48f
+        )
+
+        val events = physics.update(
+            deltaSeconds = 0.05f,
+            players = listOf(defender),
+            goals = goalFrames()
+        )
+
+        assertTrue(
+            "La capsule ne doit pas supprimer les interceptions au sol",
+            events.any {
+                it.type == BallEventType.PLAYER_COLLISION &&
+                    it.playerId == "defender-ground"
+            }
+        )
+    }
 }
