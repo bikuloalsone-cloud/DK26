@@ -265,18 +265,23 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val vertexShader = """
         attribute vec3 aPosition;
         uniform mat4 uMVP;
+        varying float vLighting;
 
         void main() {
             gl_Position = uMVP * vec4(aPosition, 1.0);
+            // Éclairage doux de sommet : les volumes gagnent un relief lisible
+            // sans coûter une texture haute résolution aux téléphones modestes.
+            vLighting = 0.78 + 0.22 * clamp(aPosition.y * 0.55 + 0.5, 0.0, 1.0);
         }
     """.trimIndent()
 
     private val fragmentShader = """
         precision mediump float;
         uniform vec4 uColor;
+        varying float vLighting;
 
         void main() {
-            gl_FragColor = uColor;
+            gl_FragColor = vec4(uColor.rgb * vLighting, uColor.a);
         }
     """.trimIndent()
 
@@ -519,6 +524,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+        GLES20.glEnable(GLES20.GL_DITHER)
         GLES20.glDisable(GLES20.GL_CULL_FACE)
 
         program = createProgram(vertexShader, fragmentShader)
@@ -2021,6 +2027,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         addLine(lines, -halfWidth, height, backZ, halfWidth, height, backZ)
         addLine(lines, -halfWidth, 0f, backZ, halfWidth, 0f, backZ)
+
+        // Maillage arrière du filet et lignes de profondeur latérales.
+        for (i in 1 until 8) {
+            val x = -halfWidth + (2f * halfWidth * i / 8f)
+            addLine(lines, x, 0f, backZ, x, height, backZ)
+            addLine(lines, x, height, z, x, height, backZ)
+        }
+        for (row in 1 until 5) {
+            val y = height * row / 5f
+            addLine(lines, -halfWidth, y, backZ, halfWidth, y, backZ)
+        }
+        addLine(lines, -halfWidth, 0f, z, -halfWidth, height, backZ)
+        addLine(lines, halfWidth, 0f, z, halfWidth, height, backZ)
     }
 
     private fun addLine(
