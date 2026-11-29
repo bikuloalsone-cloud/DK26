@@ -194,6 +194,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var lastBallTouchTeam: TeamSide? = null
     private val offsidePlayersAtPass = HashSet<String>()
     private var offsideTeamAtPass: TeamSide? = null
+    private var offsideExemptRestartTeam: TeamSide? = null
     private var goalCelebrationRemaining = 0f
     private var pendingGoalRestart: TeamSide? = null
     private var cameraX = 0f
@@ -1920,6 +1921,13 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     /** Mémorise les joueurs en position de hors-jeu à l'instant précis de la passe. */
     private fun markOffsideAtPass(attackingTeam: TeamSide) {
         offsidePlayersAtPass.clear()
+        offsideTeamAtPass = null
+        if (offsideExemptRestartTeam == attackingTeam) {
+            // Pas de hors-jeu direct sur touche, corner ou six mètres.
+            offsideExemptRestartTeam = null
+            return
+        }
+        offsideExemptRestartTeam = null
         offsideTeamAtPass = attackingTeam
         val defendingTeam = if (attackingTeam == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
         val defenders = animatedPlayers
@@ -1975,6 +1983,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         clearOffsidePhase()
+        offsideExemptRestartTeam = null
         ballOwner = restartPlayer
         lastBallTouchTeam = restartTeam
         ballPhysics.reset(
@@ -2250,6 +2259,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val side = decision.team
         val restartPosition = decision.ballPosition
         val goalKick = decision.type == MatchRestartType.GOAL_KICK
+        offsideExemptRestartTeam = side
         val message = when (decision.type) {
             MatchRestartType.THROW_IN ->
                 if (side == TeamSide.BLUE) "TOUCHE DK26" else "TOUCHE ADVERSE"
@@ -2319,6 +2329,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     /** Replace les deux équipes et prépare un vrai engagement après chaque but. */
     private fun resetForKickoff(scoringSide: TeamSide) {
         clearOffsidePhase()
+        offsideExemptRestartTeam = null
         goalCelebrationRemaining = 0f
         pendingGoalRestart = null
         animatedPlayers.forEach { entry ->
@@ -2401,6 +2412,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val dx = nearest.matchPlayer.x - ball.x
                 val dz = nearest.matchPlayer.z - ball.z
                 if (dx * dx + dz * dz < 1.75f) {
+                    if (
+                        offsideExemptRestartTeam != null &&
+                        nearest.matchPlayer.team != offsideExemptRestartTeam
+                    ) {
+                        offsideExemptRestartTeam = null
+                    }
                     val markedOffside = nearest.matchPlayer.player.id in offsidePlayersAtPass &&
                         nearest.matchPlayer.team == offsideTeamAtPass
                     if (markedOffside) {
