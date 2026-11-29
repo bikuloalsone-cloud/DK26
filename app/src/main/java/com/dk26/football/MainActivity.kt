@@ -1009,9 +1009,11 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         val ball = ballPhysics.position
-        val redPlayers = animatedPlayers.filter {
-            it.matchPlayer.team == TeamSide.RED &&
-                it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+        val redTeamPlayers = animatedPlayers.filter {
+            it.matchPlayer.team == TeamSide.RED
+        }
+        val redPlayers = redTeamPlayers.filter {
+            it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
         }
         val blueSupport = animatedPlayers.filter {
             it.matchPlayer.team == TeamSide.BLUE && it.matchPlayer !== controlledPlayer
@@ -1084,7 +1086,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         // L'équipe rouge : un joueur presse, les autres protègent les espaces.
-        redPlayers.forEach { entry ->
+        redTeamPlayers.forEach { entry ->
             val player = entry.matchPlayer
             val home = playerHomePositions[player.player.id] ?: (player.x to player.z)
             if (player.player.position == PlayerPosition.GOALKEEPER) {
