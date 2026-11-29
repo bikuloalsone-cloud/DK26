@@ -2598,6 +2598,35 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 seatIndex++
             }
         }
+
+        // Toiture périphérique du stade : couvertures latérales et derrière les buts.
+        val roofBottom = 7.35f
+        val roofTop = 8.05f
+        addBox(structure, -48f, roofBottom, -62f, -40f, roofTop, 62f)
+        addBox(structure, 40f, roofBottom, -62f, 48f, roofTop, 62f)
+        addBox(structure, -40f, roofBottom, -63f, 40f, roofTop, -55f)
+        addBox(structure, -40f, roofBottom, 55f, 40f, roofTop, 63f)
+
+        // Poutres maîtresses sous les deux longues tribunes.
+        addBox(structure, -46f, 6.75f, -61f, -44.8f, 7.45f, 61f)
+        addBox(structure, 44.8f, 6.75f, -61f, 46f, 7.45f, 61f)
+        addBox(structure, -40f, 6.75f, -60f, 40f, 7.45f, -58.8f)
+        addBox(structure, -40f, 6.75f, 58.8f, 40f, 7.45f, 60f)
+
+        // Poteaux de soutien espacés pour donner de la profondeur aux tribunes.
+        for (z in listOf(-52f, -26f, 0f, 26f, 52f)) {
+            addBox(structure, -45.8f, 0.2f, z - 0.34f, -45.1f, 6.9f, z + 0.34f)
+            addBox(structure, 45.1f, 0.2f, z - 0.34f, 45.8f, 6.9f, z + 0.34f)
+        }
+        for (x in listOf(-30f, -15f, 0f, 15f, 30f)) {
+            addBox(structure, x - 0.34f, 0.2f, -59.6f, x + 0.34f, 6.9f, -58.9f)
+            addBox(structure, x - 0.34f, 0.2f, 58.9f, x + 0.34f, 6.9f, 59.6f)
+        }
+
+        // Bandeau supérieur continu au-dessus des sièges.
+        addBox(structure, -47.5f, 6.65f, -62f, -46.5f, 7.25f, 62f)
+        addBox(structure, 46.5f, 6.65f, -62f, 47.5f, 7.25f, 62f)
+
         return Triple(structure.toArray(), blueSeats.toArray(), redSeats.toArray())
     }
 
