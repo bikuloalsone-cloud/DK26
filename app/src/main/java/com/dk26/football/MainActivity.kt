@@ -464,6 +464,42 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val defenderDz = (defender?.matchPlayer?.z ?: controlled.z + 3f) - controlled.z
         val defenderDistance = sqrt(defenderDx * defenderDx + defenderDz * defenderDz)
         val escapeSide = if (defenderDx < 0f) 1f else -1f
+
+        // Une feinte n'est pas automatiquement gagnante : technique et contrôle
+        // affrontent la lecture défensive, les interceptions et le tacle adverse.
+        if (defender != null && defenderDistance < 3.1f) {
+            val dribbleEffect = controlledSkillEffect(SkillAction.TECHNICAL_DRIBBLE)
+                ?: PlayerSkills.getEffect(profile, SkillAction.TECHNICAL_DRIBBLE)
+            val defense = defender.matchPlayer.player.attributes
+            val successChance = SkillMoveRules.successChance(
+                dribbling = controlled.player.attributes.dribbling,
+                ballControl = controlled.player.attributes.ballControl,
+                agility = controlled.player.attributes.agility,
+                skillMoves = controlled.player.skillMoves,
+                defenderAwareness = defense.defensiveAwareness,
+                defenderInterceptions = defense.interceptions,
+                defenderAgility = defense.agility,
+                defenderTackling = defense.standingTackle,
+                controlMultiplier = dribbleEffect.controlMultiplier,
+                requiredLevel = requiredLevel
+            )
+            if (kotlin.random.Random.nextFloat() > successChance) {
+                // Feinte lue : le défenseur récupère la possession et le dribbleur
+                // perd brièvement son équilibre, sans téléportation du ballon.
+                ballOwner = defender.matchPlayer
+                lastBallTouchTeam = defender.matchPlayer.team
+                goalkeeperPossessionSeconds = 0f
+                controlledVelocityX = 0f
+                controlledVelocityZ = 0f
+                controlled.model.setAction(PlayerAction.TURN)
+                currentControlledAction = PlayerAction.TURN
+                scriptedPlayerActions[controlled.player.id] = PlayerAction.TURN to 0.28f
+                defender.matchPlayer.model.setAction(PlayerAction.DEFEND)
+                skillMoveCooldown = 1.05f
+                return false
+            }
+        }
+
         val action: PlayerAction
         val offsetX: Float
         val offsetZ: Float
@@ -505,12 +541,41 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         currentControlledAction = action
 
         if (defender != null && defenderDistance < 3.1f && move != 4) {
-            // Le défenseur est pris à contre-pied pendant la feinte.
-            stunnedCpuSeconds[defender.matchPlayer.player.id] = if (move == 2) 0.82f else 0.62f
+            // La rotation plus longue de la roulette et de l'elastico ouvre davantage d'espace.
+            val baseStun = when (move) {
+                1 -> 0.48f
+                2 -> 0.68f
+                else -> 0.60f
+            }
+            val defenderRecovery = (
+                defender.matchPlayer.player.attributes.agility +
+                    defender.matchPlayer.player.attributes.defensiveAwareness
+                ) / 198f
+            val stunDuration = (baseStun * (1.12f - defenderRecovery * 0.25f))
+                .coerceIn(0.34f, 0.78f)
+            stunnedCpuSeconds[defender.matchPlayer.player.id] = stunDuration
             defender.matchPlayer.model.setAction(PlayerAction.TURN)
         }
 
         lastBallTouchTeam = controlled.team
+
+        // Chaque geste fait réellement gagner un peu de terrain au porteur.
+        // L'amplitude est volontairement courte pour préserver le contrôle du ballon.
+        val bodyShift = when (move) {
+            1 -> 0.18f
+            2 -> 0.25f
+            3 -> 0.22f
+            else -> 0.10f
+        }
+        controlled.x = (controlled.x + offsetX * bodyShift).coerceIn(-32f, 32f)
+        controlled.z = (controlled.z + offsetZ * bodyShift).coerceIn(-50f, 50f)
+        controlledVelocityX = (controlledVelocityX + offsetX * 0.35f).coerceIn(-5.5f, 5.5f)
+        controlledVelocityZ = (controlledVelocityZ + offsetZ * 0.35f).coerceIn(-5.5f, 5.5f)
+        controlledCollider?.apply {
+            position = BallVector3(controlled.x, 0.42f, controlled.z)
+            velocity = BallVector3(controlledVelocityX, 0f, controlledVelocityZ)
+        }
+
         if (move == 4) {
             // Le sombrero soulève réellement le ballon ; il quitte la possession jusqu'à sa retombée.
             ballOwner = null
