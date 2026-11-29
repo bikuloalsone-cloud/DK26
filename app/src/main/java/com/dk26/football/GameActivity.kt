@@ -155,11 +155,11 @@ class GameActivity : Activity(), GameCommandListener {
         career.recordResult(homeGoals, awayGoals)
         val won = homeGoals > awayGoals
         val drew = homeGoals == awayGoals
-        val gems = economy.awardMatchGems(won, drew)
+        val tokens = economy.awardMatchGems(setup.difficulty)
         val reward = if (won) 100 else if (drew) 50 else 25
         AlertDialog.Builder(this)
             .setTitle(if (won) "VICTOIRE DK26 !" else if (drew) "MATCH NUL" else "FIN DU MATCH")
-            .setMessage("${setup.homeTeam}  $homeGoals — $awayGoals  ${setup.awayTeam}\n\nRécompenses : +$reward pièces et +$gems gemmes.\nFormation : ${clubProfile.formation()} • Plan : ${clubProfile.mentality()}")
+            .setMessage("${setup.homeTeam}  $homeGoals — $awayGoals  ${setup.awayTeam}\n\nRécompenses : +$reward pièces et +$tokens tokens (difficulté ${setup.difficulty.name}).\nFormation : ${clubProfile.formation()} • Plan : ${clubProfile.mentality()}")
             .setCancelable(false)
             .setPositiveButton("CONTINUER") { _, _ -> finish() }
             .show()
