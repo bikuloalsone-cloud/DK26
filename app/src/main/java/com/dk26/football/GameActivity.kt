@@ -67,6 +67,14 @@ class GameActivity : Activity(), GameCommandListener {
 
         val root = FrameLayout(this)
         renderer = DK26Renderer()
+        val development = PlayerDevelopment(this)
+        renderer.setDevelopmentBonuses(
+            owned.associate { player ->
+                player.id to PlayerDevelopment.Skill.entries.associate { skill ->
+                    skill.action to development.ratingBonus(player.id, skill)
+                }
+            }
+        )
         renderer.setTacticalMovementMultiplier(mentalityMultiplier())
         renderer.onGoal = { event ->
             handler.post {
