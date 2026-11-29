@@ -336,13 +336,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     fun performTackle(slide: Boolean): Boolean {
         if (tackleCooldown > 0f) return false
         val controlled = controlledPlayer ?: return false
-        val opponent = animatedPlayers
-            .filter { it.matchPlayer.team == TeamSide.RED }
+        if (ballOwner?.team == TeamSide.BLUE) return false
+        val opponent = (ballOwner?.takeIf { it.team == TeamSide.RED }?.let { owner ->
+            animatedPlayers.firstOrNull { it.matchPlayer === owner }
+        } ?: animatedPlayers
+            .filter {
+                it.matchPlayer.team == TeamSide.RED &&
+                    it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+            }
             .minByOrNull {
                 val dx = it.matchPlayer.x - controlled.x
                 val dz = it.matchPlayer.z - controlled.z
                 dx * dx + dz * dz
-            } ?: return false
+            }) ?: return false
         val playerDx = opponent.matchPlayer.x - controlled.x
         val playerDz = opponent.matchPlayer.z - controlled.z
         val playerDistance = kotlin.math.sqrt(playerDx * playerDx + playerDz * playerDz)
@@ -378,8 +384,15 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             0f,
             1f
         ).normalized()
-        ballOwner = null
-        ballPhysics.kick(clearance, if (slide) 0.48f else 0.36f, 0.025f)
+        ballOwner = controlled
+        ballPhysics.control(
+            BallVector3(
+                controlled.x,
+                ballPhysics.config.radius,
+                controlled.z - 0.25f
+            ),
+            controlledCollider?.velocity ?: BallVector3.ZERO
+        )
         skillMoveAnimationAction = if (slide) PlayerAction.SLIDE_TACKLE else PlayerAction.DEFEND
         skillMoveAnimationRemaining = if (slide) 0.76f else 0.42f
         skillMoveElapsed = 0f
