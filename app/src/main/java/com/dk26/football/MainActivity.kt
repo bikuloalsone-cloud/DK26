@@ -154,6 +154,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var redSeatVertexCount = 0
     private var ballBuffer = 0
     private var ballVertexCount = 0
+    private var ballPanelBuffer = 0
+    private var ballPanelVertexCount = 0
+    private var ballRotationDegrees = 0f
     private var shadowBuffer = 0
     private var shadowVertexCount = 0
     private val shadowModelMatrix = FloatArray(16)
@@ -161,6 +164,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     private val ballPhysics = BallPhysics()
     private val ballColor = floatArrayOf(0.96f, 0.96f, 0.91f, 1f)
+    private val ballPanelColor = floatArrayOf(0.055f, 0.065f, 0.075f, 1f)
     private val shadowColor = floatArrayOf(0.008f, 0.018f, 0.012f, 0.30f)
     private val ballModelMatrix = FloatArray(16)
     private val ballMvpMatrix = FloatArray(16)
@@ -546,6 +550,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val ballVertices = buildBallSphere()
         ballVertexCount = ballVertices.size / 3
         ballBuffer = uploadStaticGeometry(ballVertices)
+        val ballPanels = buildBallPanels()
+        ballPanelVertexCount = ballPanels.size / 3
+        ballPanelBuffer = uploadStaticGeometry(ballPanels)
 
         val shadowVertices = buildShadowDisk()
         shadowVertexCount = shadowVertices.size / 3
@@ -1518,6 +1525,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             goals = goalFrames
         )
 
+        ballRotationDegrees = (ballRotationDegrees +
+            ballPhysics.velocity.length() * deltaSeconds * 175f) % 360f
+
         val goalsScored = events.filter { it.type == BallEventType.GOAL }
         goalsScored.forEach { event -> onGoal?.invoke(event) }
         if (goalsScored.isNotEmpty()) {
@@ -1594,6 +1604,40 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     // -------------------------------------------------
     // CONSTRUCTION DU BALLON
     // -------------------------------------------------
+
+    /** Petits panneaux sombres intégrés à la sphère et tournant avec le ballon. */
+    private fun buildBallPanels(): FloatArray {
+        val output = FloatArrayBuilder(1600)
+        val latitudeSegments = 10
+        val longitudeSegments = 14
+        fun point(theta: Double, phi: Double): FloatArray {
+            val st = sin(theta)
+            val radius = 1.018f
+            return floatArrayOf(
+                radius * (st * cos(phi)).toFloat(),
+                radius * cos(theta).toFloat(),
+                radius * (st * sin(phi)).toFloat()
+            )
+        }
+        for (lat in 1 until latitudeSegments - 1) {
+            val theta1 = Math.PI * lat / latitudeSegments
+            val theta2 = Math.PI * (lat + 1) / latitudeSegments
+            for (lon in 0 until longitudeSegments) {
+                if ((lat * 7 + lon * 11) % 9 != 0) continue
+                val phi1 = 2.0 * Math.PI * lon / longitudeSegments
+                val phi2 = 2.0 * Math.PI * (lon + 1) / longitudeSegments
+                val a = point(theta1, phi1)
+                val b = point(theta2, phi1)
+                val c = point(theta2, phi2)
+                val d = point(theta1, phi2)
+                output.add(
+                    a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2],
+                    a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]
+                )
+            }
+        }
+        return output.toArray()
+    }
 
     private fun buildBallSphere(): FloatArray {
 
@@ -1689,7 +1733,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             ballPosition.y,
             ballPosition.z
         )
-
+        Matrix.rotateM(ballModelMatrix, 0, ballRotationDegrees, 1f, 0.35f, 0.15f)
         Matrix.scaleM(
             ballModelMatrix, 0,
             0.11f, 0.11f, 0.11f
@@ -1723,6 +1767,16 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         GLES20.glDrawArrays(
             GLES20.GL_TRIANGLES, 0, ballVertexCount
         )
+
+        if (ballPanelBuffer != 0 && ballPanelVertexCount > 0) {
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, ballPanelBuffer)
+            GLES20.glEnableVertexAttribArray(positionHandle)
+            GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, 0)
+            GLES20.glUniformMatrix4fv(matrixHandle, 1, false, ballMvpMatrix, 0)
+            GLES20.glUniform4fv(colorHandle, 1, ballPanelColor, 0)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, ballPanelVertexCount)
+            GLES20.glDisableVertexAttribArray(positionHandle)
+        }
 
         GLES20.glDisableVertexAttribArray(positionHandle)
     }
