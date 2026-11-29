@@ -1997,13 +1997,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             }
         }
 
-        val candidates = animatedPlayers.filter {
-            it.matchPlayer.team == side &&
-                if (goalKick) {
-                    it.matchPlayer.player.position == PlayerPosition.GOALKEEPER
-                } else {
-                    it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
-                }
+        val candidates = animatedPlayers.filter { entry ->
+            val isKeeper = entry.matchPlayer.player.position == PlayerPosition.GOALKEEPER
+            entry.matchPlayer.team == side && (if (goalKick) isKeeper else !isKeeper)
         }
         val restartPlayer = candidates.minByOrNull {
             val dx = it.matchPlayer.x - restartPosition.x
@@ -2012,7 +2008,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }?.matchPlayer ?: return
 
         val attackDirection = if (side == TeamSide.BLUE) 1f else -1f
-        val playerOffsetX = if (outsideTouchline || !goalKick && outsideEndline) {
+        val playerOffsetX = if (outsideTouchline || (!goalKick && outsideEndline)) {
             if (restartPosition.x > 0f) -0.38f else 0.38f
         } else 0f
         restartPlayer.x = restartPosition.x + playerOffsetX
