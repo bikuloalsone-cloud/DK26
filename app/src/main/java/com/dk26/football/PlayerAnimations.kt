@@ -30,7 +30,10 @@ enum class PlayerAction {
     VOLLEY,
     GOAL_CELEBRATION,
     GOALKEEPER_CATCH,
-    THROW_IN
+    THROW_IN,
+    BALL_ROLL,
+    HEEL_TO_HEEL,
+    DRAG_BACK
 }
 
 data class JointTransform(
@@ -82,7 +85,10 @@ class PlayerAnimationController {
                 PlayerAction.VOLLEY,
                 PlayerAction.GOAL_CELEBRATION,
                 PlayerAction.GOALKEEPER_CATCH,
-                PlayerAction.THROW_IN
+                PlayerAction.THROW_IN,
+                PlayerAction.BALL_ROLL,
+                PlayerAction.HEEL_TO_HEEL,
+                PlayerAction.DRAG_BACK
             )) {
                 phase = 0f
             }
@@ -127,6 +133,9 @@ class PlayerAnimationController {
             PlayerAction.GOAL_CELEBRATION -> 4.4f
             PlayerAction.GOALKEEPER_CATCH -> 4.8f
             PlayerAction.THROW_IN -> 4.6f
+            PlayerAction.BALL_ROLL -> 8.8f
+            PlayerAction.HEEL_TO_HEEL -> 8.0f
+            PlayerAction.DRAG_BACK -> 6.2f
         }
 
         val activity = when (currentAction) {
@@ -476,6 +485,45 @@ class PlayerAnimationController {
                 torsoTurn = turnDirection * 0.18f
                 jumpHeight = release * 0.035f
             }
+
+            PlayerAction.BALL_ROLL -> {
+                val progress = (actionTime / 0.62f).coerceIn(0f, 1f)
+                val sweep = sin(progress * PI * 2.0).toFloat()
+                leftLeg = 0.18f + sweep * 0.92f
+                rightLeg = -0.12f - sweep * 0.46f
+                leftArm = -0.42f
+                rightArm = 0.52f
+                torsoLean = 0.10f
+                torsoTurn = turnDirection * 0.38f + sweep * 0.16f
+            }
+
+            PlayerAction.HEEL_TO_HEEL -> {
+                val progress = (actionTime / 0.72f).coerceIn(0f, 1f)
+                val heel = if (progress < 0.42f) {
+                    sin(progress / 0.42f * PI).toFloat()
+                } else {
+                    sin((progress - 0.42f) / 0.58f * PI).toFloat()
+                }
+                leftLeg = -0.20f - heel * 0.66f
+                rightLeg = 0.12f + heel * 1.02f
+                leftArm = -0.45f
+                rightArm = 0.52f
+                torsoLean = 0.14f
+                torsoTurn = turnDirection * 0.12f
+                jumpHeight = heel * 0.035f
+            }
+
+            PlayerAction.DRAG_BACK -> {
+                val progress = (actionTime / 0.60f).coerceIn(0f, 1f)
+                val pull = sin(progress * PI).toFloat()
+                leftLeg = 0.12f + pull * 0.48f
+                rightLeg = -0.10f - pull * 0.70f
+                leftArm = -0.55f
+                rightArm = 0.58f
+                torsoLean = 0.24f
+                torsoTurn = turnDirection * 0.30f
+                defensiveLean = 0.12f
+            }
         }
 
         val breathing = if (currentAction == PlayerAction.IDLE) {
@@ -499,6 +547,9 @@ class PlayerAnimationController {
             PlayerAction.VOLLEY -> turnDirection * 0.12f
             PlayerAction.GOALKEEPER_CATCH -> turnDirection * 0.08f
             PlayerAction.THROW_IN -> turnDirection * 0.18f
+            PlayerAction.BALL_ROLL -> turnDirection * 0.30f
+            PlayerAction.HEEL_TO_HEEL -> turnDirection * 0.14f
+            PlayerAction.DRAG_BACK -> turnDirection * 0.26f
             else -> 0f
         }
 
