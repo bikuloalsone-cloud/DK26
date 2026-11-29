@@ -1691,13 +1691,15 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val defaultYaw = if (redTeam) Math.PI.toFloat() else 0f
             val playerVelocity = colliderByPlayerId[matchPlayer.player.id]?.velocity ?: BallVector3.ZERO
             val targetYaw = when {
-                playerVelocity.length() > 0.45f ->
-                    kotlin.math.atan2(playerVelocity.x, playerVelocity.z)
+                // Pendant la préparation d'une passe ou d'un tir, la visée prime
+                // sur l'inertie : le joueur arme bien vers sa cible.
                 matchPlayer === controlledPlayer && controlledFacingRemaining > 0f ->
                     kotlin.math.atan2(
                         controlledFacingDirection ?: 0f,
                         if (redTeam) -1f else 1f
                     )
+                playerVelocity.length() > 0.45f ->
+                    kotlin.math.atan2(playerVelocity.x, playerVelocity.z)
                 else -> defaultYaw
             }
             val previousYaw = facingYawByPlayerId[matchPlayer.player.id] ?: defaultYaw
