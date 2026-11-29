@@ -46,7 +46,10 @@ class ClubProfile(context: Context) {
     private fun level(id: String) = prefs.getInt("facility_$id", 1).coerceIn(1, MAX_FACILITY_LEVEL)
 
     companion object {
-        val FORMATIONS = listOf("4-2-3-1", "4-3-3", "3-5-2")
+        val FORMATIONS = listOf(
+            "4-2-3-1", "4-3-3", "3-5-2",
+            "4-4-2", "4-1-2-1-2", "5-3-2"
+        )
         val MENTALITIES = listOf("DÉFENSIF", "ÉQUILIBRÉ", "OFFENSIF")
         private val FACILITIES = setOf("stadium", "training", "medical", "commercial")
         private const val MAX_FACILITY_LEVEL = 5
