@@ -1519,15 +1519,36 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                     it.matchPlayer.z < carrier.z - 3.0f &&
                     isReceiverOnside(it.matchPlayer, TeamSide.RED, ball.z)
             }
+            // Choisit le partenaire selon la distance, la progression et l'espace
+            // disponible, plutôt que de passer systématiquement au plus proche.
+            val redDefenders = blueSupport.filter {
+                it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+            }
             val receiver = redPassingOptions.minByOrNull { entry ->
-                val dx = entry.matchPlayer.x - carrier.x
-                val dz = entry.matchPlayer.z - carrier.z
+                val teammate = entry.matchPlayer
+                val dx = teammate.x - carrier.x
+                val dz = teammate.z - carrier.z
                 val distance = sqrt(dx * dx + dz * dz)
-                val lanePenalty = kotlin.math.abs(dx) * 0.10f
-                distance + lanePenalty
+                val forwardGain = (carrier.z - teammate.z).coerceAtLeast(0f)
+                val nearestPressure = redDefenders.minOfOrNull { defender ->
+                    val px = defender.matchPlayer.x - teammate.x
+                    val pz = defender.matchPlayer.z - teammate.z
+                    sqrt(px * px + pz * pz)
+                } ?: 12f
+                val spacePenalty = (5.5f - nearestPressure).coerceAtLeast(0f) * 1.35f
+                val distancePenalty = distance * 0.62f
+                val lateralPenalty = kotlin.math.abs(dx) * 0.16f
+                distancePenalty + lateralPenalty + spacePenalty - forwardGain * 0.48f
             }
             val shotRoll = kotlin.random.Random.nextFloat()
-            val shouldShoot = inShootingZone && (receiver == null || shotRoll < 0.62f)
+            val shootingSkill = (
+                carrier.player.attributes.finishing * 0.62f +
+                    carrier.player.attributes.shotPower * 0.38f
+                ) / 99f
+            val shootingConfidence = (0.30f + shootingSkill * 0.42f +
+                if (distanceToGoal < 17f) 0.16f else 0f).coerceIn(0.28f, 0.88f)
+            val shouldShoot = inShootingZone &&
+                (receiver == null || shotRoll < shootingConfidence)
             if (shouldShoot) {
                 val aimX = (-ball.x / 35f).coerceIn(-0.52f, 0.52f)
                 val profile = PlayerSkills.createProfile(carrier.player)
