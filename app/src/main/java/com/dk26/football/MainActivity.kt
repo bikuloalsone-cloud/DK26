@@ -188,6 +188,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var skillMoveBallOffsetX = 0f
     private var skillMoveBallOffsetZ = 0f
     private var ballOwner: MatchPlayer? = null
+    private var lastBallTouchTeam: TeamSide? = null
     private var cameraX = 0f
     private var cameraZ = 0f
     private var cameraInitialized = false
@@ -243,6 +244,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     @Volatile private var tacticalIntent = 0f
     @Volatile private var pressingActive = false
     @Volatile var onGoal: ((BallEvent) -> Unit)? = null
+    @Volatile var onRestart: ((String) -> Unit)? = null
     @Volatile var onPlayerHud: ((Float, String, String) -> Unit)? = null
     private var playerHudAccumulator = 0f
 
@@ -392,6 +394,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             return false
         }
         ballOwner = controlled
+        lastBallTouchTeam = controlled.team
         ballPhysics.control(
             BallVector3(
                 controlled.x,
@@ -488,6 +491,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             defender.matchPlayer.model.setAction(PlayerAction.TURN)
         }
 
+        lastBallTouchTeam = controlled.team
         if (move == 4) {
             // Le sombrero soulève réellement le ballon ; il quitte la possession jusqu'à sa retombée.
             ballOwner = null
@@ -1078,6 +1082,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val carrierId = blueCarrier.player.id
                 if (kotlin.random.Random.nextFloat() < tackleChance) {
                     ballOwner = defender
+                    lastBallTouchTeam = defender.team
                     defender.model.setAction(PlayerAction.DEFEND)
                     blueCarrier.model.setAction(PlayerAction.TURN)
                     stunnedCpuSeconds[carrierId] = 0.30f
@@ -1788,6 +1793,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     // -------------------------------------------------
 
     fun shootBall(horizontalAim: Float, power: Float, action: SkillAction = SkillAction.FINESSE_SHOT) {
+        lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         val animation = when (action) {
             SkillAction.POWER_SHOT -> PlayerAction.POWER_SHOT
@@ -1840,6 +1846,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun passBall(horizontalAim: Float, power: Float = 0.35f) {
+        lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.PASS, 0.52f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.QUICK_CONTROL)
@@ -1848,6 +1855,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun throughPassBall(horizontalAim: Float, power: Float = 0.55f) {
+        lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.PASS, 0.52f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.THROUGH_PASS)
@@ -1856,6 +1864,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun longPassBall(horizontalAim: Float, power: Float = 0.72f) {
+        lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.LONG_PASS, 0.74f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.LONG_PASS)
@@ -1868,6 +1877,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun crossBall(side: Float, power: Float = 0.68f) {
+        lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.CROSS, 0.82f)
         val aim = applyControlledAccuracy(side, SkillAction.LONG_PASS)
@@ -1895,6 +1905,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun placedShotBall(horizontalAim: Float, power: Float = 0.62f) {
+        lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.FINESSE_SHOT, 0.78f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.FINESSE_SHOT)
@@ -1934,7 +1945,116 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         goalsScored.firstOrNull()?.let { event ->
             val scoringSide = if (event.position.z > 0f) TeamSide.BLUE else TeamSide.RED
             resetForKickoff(scoringSide)
+        } ?: events.firstOrNull { it.type == BallEventType.OUT_OF_BOUNDS }?.let { event ->
+            restartFromOutOfBounds(event.position)
         }
+    }
+
+    /** Reprise automatique correcte sur touche, corner ou six mètres. */
+    private fun restartFromOutOfBounds(outPosition: BallVector3) {
+        val config = ballPhysics.config
+        val outsideTouchline = kotlin.math.abs(outPosition.x) >= config.pitchHalfWidth - 0.25f
+        val outsideEndline = kotlin.math.abs(outPosition.z) >= config.pitchHalfLength
+        val lastTouch = lastBallTouchTeam ?: TeamSide.BLUE
+        val side: TeamSide
+        val restartPosition: BallVector3
+        val goalKick: Boolean
+        val message: String
+
+        if (outsideTouchline || !outsideEndline) {
+            side = if (lastTouch == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
+            val lineX = if (outPosition.x >= 0f) 1f else -1f
+            restartPosition = BallVector3(
+                lineX * (config.pitchHalfWidth - 1.2f),
+                config.radius,
+                outPosition.z.coerceIn(-config.pitchHalfLength + 4f, config.pitchHalfLength - 4f)
+            )
+            goalKick = false
+            message = if (side == TeamSide.BLUE) "TOUCHE DK26" else "TOUCHE ADVERSE"
+        } else {
+            val attackingSide = if (outPosition.z > 0f) TeamSide.BLUE else TeamSide.RED
+            val defendingSide = if (attackingSide == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
+            val endDirection = if (outPosition.z > 0f) 1f else -1f
+            if (lastTouch == attackingSide) {
+                side = defendingSide
+                restartPosition = BallVector3(
+                    0f,
+                    config.radius,
+                    endDirection * (config.pitchHalfLength - 9.5f)
+                )
+                goalKick = true
+                message = if (side == TeamSide.BLUE) "SIX MÈTRES DK26" else "SIX MÈTRES ADVERSE"
+            } else {
+                side = attackingSide
+                val cornerX = if (outPosition.x >= 0f) 1f else -1f
+                restartPosition = BallVector3(
+                    cornerX * (config.pitchHalfWidth - 1.3f),
+                    config.radius,
+                    endDirection * (config.pitchHalfLength - 1.4f)
+                )
+                goalKick = false
+                message = if (side == TeamSide.BLUE) "CORNER DK26" else "CORNER ADVERSE"
+            }
+        }
+
+        val candidates = animatedPlayers.filter {
+            it.matchPlayer.team == side &&
+                if (goalKick) {
+                    it.matchPlayer.player.position == PlayerPosition.GOALKEEPER
+                } else {
+                    it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+                }
+        }
+        val restartPlayer = candidates.minByOrNull {
+            val dx = it.matchPlayer.x - restartPosition.x
+            val dz = it.matchPlayer.z - restartPosition.z
+            dx * dx + dz * dz
+        }?.matchPlayer ?: return
+
+        val attackDirection = if (side == TeamSide.BLUE) 1f else -1f
+        val playerOffsetX = if (outsideTouchline || !goalKick && outsideEndline) {
+            if (restartPosition.x > 0f) -0.38f else 0.38f
+        } else 0f
+        restartPlayer.x = restartPosition.x + playerOffsetX
+        restartPlayer.z = restartPosition.z - attackDirection * 0.62f
+        colliderByPlayerId[restartPlayer.player.id]?.apply {
+            position = BallVector3(restartPlayer.x, 0.42f, restartPlayer.z)
+            velocity = BallVector3.ZERO
+        }
+
+        ballOwner = restartPlayer
+        lastBallTouchTeam = side
+        ballPhysics.reset(restartPosition)
+        aiKickCooldown = 0.65f
+        cpuTackleCooldown = 0.65f
+        controlledVelocityX = 0f
+        controlledVelocityZ = 0f
+        movementInputX = 0f
+        movementInputY = 0f
+        skillMoveAnimationRemaining = 0f
+        skillMoveBallOffsetX = 0f
+        skillMoveBallOffsetZ = 0f
+        currentControlledAction = null
+        restartPlayer.model.setAction(PlayerAction.FIRST_TOUCH)
+
+        val blueControl = if (side == TeamSide.BLUE) {
+            restartPlayer
+        } else {
+            animatedPlayers.filter {
+                it.matchPlayer.team == TeamSide.BLUE &&
+                    it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+            }.minByOrNull {
+                val dx = it.matchPlayer.x - restartPlayer.x
+                val dz = it.matchPlayer.z - restartPlayer.z
+                dx * dx + dz * dz
+            }?.matchPlayer
+        }
+        if (blueControl != null) {
+            controlledPlayer = blueControl
+            controlledCollider = colliderByPlayerId[blueControl.player.id]
+        }
+        cameraInitialized = false
+        onRestart?.invoke(message)
     }
 
     /** Replace les deux équipes et prépare un vrai engagement après chaque but. */
@@ -2059,6 +2179,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         val owner = ballOwner ?: return
+        lastBallTouchTeam = owner.team
         val controlled = owner === controlledPlayer
         val inputLength = sqrt(movementInputX * movementInputX + movementInputY * movementInputY)
         val direction = if (controlled && inputLength > 0.08f) {
