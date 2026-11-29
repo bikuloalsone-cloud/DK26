@@ -1143,10 +1143,14 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val diving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
                 if (player.player.position == PlayerPosition.GOALKEEPER) {
                     collider.radius = if (diving) {
-                        (0.82f + (player.player.goalkeeper?.diving ?: 70) / 500f).coerceIn(0.90f, 1.06f)
+                        (1.02f + (player.player.goalkeeper?.diving ?: 70) / 430f).coerceIn(1.12f, 1.27f)
                     } else 0.72f
                 }
-                collider.position = BallVector3(player.x, 0.42f, player.z)
+                // En plongeon, le centre de collision monte pour intercepter aussi les tirs aériens.
+                val colliderHeight = if (
+                    player.player.position == PlayerPosition.GOALKEEPER && diving
+                ) 0.96f else 0.42f
+                collider.position = BallVector3(player.x, colliderHeight, player.z)
                 collider.velocity = BallVector3(
                     (player.x - oldX) / dt.coerceAtLeast(0.0001f),
                     0f,
