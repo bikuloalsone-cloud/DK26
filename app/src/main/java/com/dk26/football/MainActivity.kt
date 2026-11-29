@@ -250,6 +250,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         movementInputY = vertical.coerceIn(-1f, 1f)
     }
 
+    /** Passe au prochain joueur de champ bleu, comme le changement de joueur des jeux de football. */
+    fun switchControlledPlayer() {
+        val bluePlayers = animatedPlayers.filter { it.matchPlayer.team == TeamSide.BLUE }
+        if (bluePlayers.isEmpty()) return
+        val currentIndex = bluePlayers.indexOfFirst { it.matchPlayer === controlledPlayer }
+        val next = bluePlayers[(currentIndex + 1).mod(bluePlayers.size)]
+        controlledPlayer = next.matchPlayer
+        controlledCollider = colliderByPlayerId[next.matchPlayer.player.id]
+        currentControlledAction = null
+        movementInputX = 0f
+        movementInputY = 0f
+    }
+
     // -------------------------------------------------
     // INITIALISATION OPENGL
     // -------------------------------------------------
