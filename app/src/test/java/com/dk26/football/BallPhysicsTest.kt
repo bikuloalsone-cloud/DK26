@@ -91,6 +91,61 @@ class BallPhysicsTest {
     }
 
     @Test
+    fun goalkeeperCatchesSlowCentralBall() {
+        val physics = BallPhysics()
+        physics.reset(BallVector3(0f, 0.11f, 0f))
+        physics.kick(BallVector3(0f, 0f, 1f), power = 0.05f, lift = 0f)
+        val keeper = BallPlayerCollider(
+            position = BallVector3(0f, 0.42f, 0.72f),
+            radius = 0.72f,
+            playerId = "keeper-blue",
+            isGoalkeeper = true,
+            goalkeeperHandling = 99,
+            goalkeeperReflexes = 90
+        )
+
+        val events = physics.update(0.10f, players = listOf(keeper), goals = goalFrames())
+
+        assertTrue(
+            "Un ballon lent et centré doit être capté",
+            events.any {
+                it.type == BallEventType.GOALKEEPER_CATCH &&
+                    it.playerId == "keeper-blue"
+            }
+        )
+        assertTrue("Le ballon doit être immobilisé après la capture", physics.velocity.length() < 0.001f)
+    }
+
+    @Test
+    fun goalkeeperParriesPowerfulShotInsteadOfCatchingIt() {
+        val physics = BallPhysics()
+        physics.reset(BallVector3(0f, 0.11f, 0f))
+        physics.kick(BallVector3(0f, 0f, 1f), power = 0.85f, lift = 0f)
+        val keeper = BallPlayerCollider(
+            position = BallVector3(0f, 0.42f, 0.72f),
+            radius = 0.72f,
+            playerId = "keeper-red",
+            isGoalkeeper = true,
+            goalkeeperHandling = 95,
+            goalkeeperReflexes = 99
+        )
+
+        val events = physics.update(0.10f, players = listOf(keeper), goals = goalFrames())
+
+        assertTrue(
+            "Un tir puissant doit déclencher une parade",
+            events.any {
+                it.type == BallEventType.GOALKEEPER_SAVE &&
+                    it.playerId == "keeper-red"
+            }
+        )
+        assertFalse(
+            "Un tir puissant ne doit pas être capté comme une passe lente",
+            events.any { it.type == BallEventType.GOALKEEPER_CATCH }
+        )
+    }
+
+    @Test
     fun shotOutsidePostsIsNotAGoal() {
         val physics = BallPhysics()
         physics.reset(BallVector3(4.2f, 1.0f, 52.35f))
