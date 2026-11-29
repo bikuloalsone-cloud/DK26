@@ -226,6 +226,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     private val playerBatches = mutableListOf<PlayerBatch>()
     private val animatedPlayers = mutableListOf<AnimatedPlayer>()
+    private val cpuPlayerBatches = LinkedHashMap<String, CpuPlayerBatch>()
 
     // Joueur contrôlé par le joystick
     private var controlledPlayer: MatchPlayer? = null
@@ -1359,7 +1360,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         updateCpuTeams(deltaSeconds)
         resolvePlayerCollisions()
 
-        val groups = LinkedHashMap<String, CpuPlayerBatch>()
+        // Réutilise les lots CPU entre les images pour limiter le garbage collector.
+        cpuPlayerBatches.values.forEach { it.vertices.clear() }
+        val groups = cpuPlayerBatches
+        val transformed = FloatArray(3)
 
         for (animatedPlayer in animatedPlayers) {
 
@@ -1418,18 +1422,13 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                     animatedBones
                 )
 
-                val key = color.joinToString("|") {
-                    java.lang.Float.floatToIntBits(it).toString()
-                }
-
+                val key = part.batchKey
                 val batch = groups.getOrPut(key) {
                     CpuPlayerBatch(
                         color = color.copyOf(),
                         vertices = FloatArrayBuilder()
                     )
                 }
-
-                val transformed = FloatArray(3)
 
                 var index = 0
 
@@ -2640,6 +2639,10 @@ private class FloatArrayBuilder(initialCapacity: Int = 1024) {
 
             values = values.copyOf(newSize)
         }
+    }
+
+    fun clear() {
+        count = 0
     }
 
     fun toArray(): FloatArray {
