@@ -1056,6 +1056,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         val ball = ballPhysics.position
+        var distributingKeeper: MatchPlayer? = null
         val keeperCarrier = ballOwner?.takeIf {
             it.player.position == PlayerPosition.GOALKEEPER
         }
@@ -1086,6 +1087,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 ballOwner = null
                 ballPhysics.kick(direction, 0.64f, 0.24f)
                 keeperCarrier.model.setAction(PlayerAction.LONG_PASS)
+                distributingKeeper = keeperCarrier
                 goalkeeperPossessionSeconds = 0f
                 aiKickCooldown = 1.20f
             }
@@ -1252,6 +1254,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val keeperZ = (home.second - rushStep).coerceAtLeast(39f)
                 val diving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
                 moveCpu(entry, keeperX, keeperZ, if (diving) 8.2f else 4.8f)
+                if (ballOwner === player) player.model.setAction(PlayerAction.GOALKEEPER_CATCH)
             } else if (entry === nearestRed && ballOwner === player) {
                 // Le porteur rouge conduit le ballon vers le but bleu au lieu de rester sur place.
                 val forwardLane = (player.x * 0.18f).coerceIn(-2.8f, 2.8f)
@@ -1305,6 +1308,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val keeperZ = (home.second + rushStep).coerceAtMost(-39f)
                 val diving = (goalkeeperDiveSeconds[player.player.id] ?: 0f) > 0f
                 moveCpu(entry, keeperX, keeperZ, if (diving) 8.2f else 4.8f)
+                if (ballOwner === player) player.model.setAction(PlayerAction.GOALKEEPER_CATCH)
             } else if (ballOwner === player) {
                 // Un porteur bleu non sélectionné continue à progresser vers le but adverse.
                 moveCpu(entry, player.x, (player.z + 14f).coerceAtMost(48f), 4.9f)
@@ -1386,6 +1390,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 aiKickCooldown = 1.15f
             }
         }
+        distributingKeeper?.model?.setAction(PlayerAction.LONG_PASS)
     }
 
     /** Résout les contacts corps-à-corps pour empêcher les joueurs de se traverser. */
