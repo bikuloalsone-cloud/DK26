@@ -2035,8 +2035,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             PlayerAction.VOLLEY -> 0.72f
             else -> 0.85f
         }
-        playControlledAction(animation, duration)
         val accuracyAim = applyControlledAccuracy(horizontalAim, action)
+        playControlledAction(animation, duration, accuracyAim)
         val direction = createBallDirection(accuracyAim)
         ballPhysics.shoot(
             direction = direction,
@@ -2207,8 +2207,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
-        playControlledAction(PlayerAction.PASS, 0.52f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.QUICK_CONTROL)
+        playControlledAction(PlayerAction.PASS, 0.52f, aim)
         val direction = createTeammatePassDirection(aim, 0.035f)
         ballPhysics.pass(direction, applyControlledPower(SkillAction.QUICK_CONTROL, power).coerceIn(0.15f, 0.65f))
     }
@@ -2217,8 +2217,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
-        playControlledAction(PlayerAction.PASS, 0.52f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.THROUGH_PASS)
+        playControlledAction(PlayerAction.PASS, 0.52f, aim)
         val direction = createTeammatePassDirection(aim, 0.18f)
         ballPhysics.throughPass(direction, applyControlledPower(SkillAction.THROUGH_PASS, power).coerceIn(0.30f, 0.80f))
     }
@@ -2227,8 +2227,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
-        playControlledAction(PlayerAction.LONG_PASS, 0.74f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.LONG_PASS)
+        playControlledAction(PlayerAction.LONG_PASS, 0.74f, aim)
         val direction = createTeammatePassDirection(aim, 0.08f)
         ballPhysics.kick(
             direction = direction,
@@ -2241,8 +2241,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
-        playControlledAction(PlayerAction.CROSS, 0.82f)
         val aim = applyControlledAccuracy(side, SkillAction.LONG_PASS)
+        playControlledAction(PlayerAction.CROSS, 0.82f, aim)
         val carrier = controlledPlayer
         val ball = ballPhysics.position
         val receiver = if (carrier == null) null else animatedPlayers
@@ -2271,8 +2271,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
-        playControlledAction(PlayerAction.FINESSE_SHOT, 0.78f)
         val aim = applyControlledAccuracy(horizontalAim, SkillAction.FINESSE_SHOT)
+        playControlledAction(PlayerAction.FINESSE_SHOT, 0.78f, aim)
         val direction = createBallDirection(aim)
         val profile = controlledPlayer?.player?.let { PlayerSkills.createProfile(it) }
         val curve = if (profile?.playStyles?.contains(PlayStyle.FINESSE_SHOT) == true) 5.2f else 3.5f
