@@ -16,8 +16,10 @@ import kotlin.math.sin
  */
 object PlayerFace3D {
 
-    private const val LATITUDE = 24
-    private const val LONGITUDE = 32
+    // Les visages restent détaillés à l'échelle de jeu, avec un maillage
+    // adapté à la caméra mobile pour préserver la fluidité des 22 joueurs.
+    private const val LATITUDE = 12
+    private const val LONGITUDE = 16
 
     private fun skinColor(tone: Int): FloatArray {
         val colors = arrayOf(
