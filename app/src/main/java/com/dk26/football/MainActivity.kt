@@ -1953,48 +1953,23 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     /** Reprise automatique correcte sur touche, corner ou six mètres. */
     private fun restartFromOutOfBounds(outPosition: BallVector3) {
         val config = ballPhysics.config
-        val outsideTouchline = kotlin.math.abs(outPosition.x) >= config.pitchHalfWidth - 0.25f
-        val outsideEndline = kotlin.math.abs(outPosition.z) >= config.pitchHalfLength
-        val lastTouch = lastBallTouchTeam ?: TeamSide.BLUE
-        val side: TeamSide
-        val restartPosition: BallVector3
-        val goalKick: Boolean
-        val message: String
-
-        if (!outsideEndline) {
-            side = if (lastTouch == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
-            val lineX = if (outPosition.x >= 0f) 1f else -1f
-            restartPosition = BallVector3(
-                lineX * (config.pitchHalfWidth - 1.2f),
-                config.radius,
-                outPosition.z.coerceIn(-config.pitchHalfLength + 4f, config.pitchHalfLength - 4f)
-            )
-            goalKick = false
-            message = if (side == TeamSide.BLUE) "TOUCHE DK26" else "TOUCHE ADVERSE"
-        } else {
-            val attackingSide = if (outPosition.z > 0f) TeamSide.BLUE else TeamSide.RED
-            val defendingSide = if (attackingSide == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
-            val endDirection = if (outPosition.z > 0f) 1f else -1f
-            if (lastTouch == attackingSide) {
-                side = defendingSide
-                restartPosition = BallVector3(
-                    0f,
-                    config.radius,
-                    endDirection * (config.pitchHalfLength - 9.5f)
-                )
-                goalKick = true
-                message = if (side == TeamSide.BLUE) "SIX MÈTRES DK26" else "SIX MÈTRES ADVERSE"
-            } else {
-                side = attackingSide
-                val cornerX = if (outPosition.x >= 0f) 1f else -1f
-                restartPosition = BallVector3(
-                    cornerX * (config.pitchHalfWidth - 1.3f),
-                    config.radius,
-                    endDirection * (config.pitchHalfLength - 1.4f)
-                )
-                goalKick = false
-                message = if (side == TeamSide.BLUE) "CORNER DK26" else "CORNER ADVERSE"
-            }
+        val decision = MatchRestartRules.decide(
+            outPosition = outPosition,
+            lastTouchTeam = lastBallTouchTeam,
+            pitchHalfWidth = config.pitchHalfWidth,
+            pitchHalfLength = config.pitchHalfLength,
+            ballRadius = config.radius
+        )
+        val side = decision.team
+        val restartPosition = decision.ballPosition
+        val goalKick = decision.type == MatchRestartType.GOAL_KICK
+        val message = when (decision.type) {
+            MatchRestartType.THROW_IN ->
+                if (side == TeamSide.BLUE) "TOUCHE DK26" else "TOUCHE ADVERSE"
+            MatchRestartType.CORNER ->
+                if (side == TeamSide.BLUE) "CORNER DK26" else "CORNER ADVERSE"
+            MatchRestartType.GOAL_KICK ->
+                if (side == TeamSide.BLUE) "SIX MÈTRES DK26" else "SIX MÈTRES ADVERSE"
         }
 
         val candidates = animatedPlayers.filter { entry ->
@@ -2008,7 +1983,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }?.matchPlayer ?: return
 
         val attackDirection = if (side == TeamSide.BLUE) 1f else -1f
-        val playerOffsetX = if (outsideTouchline || (!goalKick && outsideEndline)) {
+        val playerOffsetX = if (!goalKick) {
             if (restartPosition.x > 0f) -0.38f else 0.38f
         } else 0f
         restartPlayer.x = restartPosition.x + playerOffsetX
