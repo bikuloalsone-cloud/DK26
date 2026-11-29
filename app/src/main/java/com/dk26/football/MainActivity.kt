@@ -283,6 +283,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     private var currentControlledAction: PlayerAction? = null
+    private var controlledFacingDirection: Float? = null
+    private var controlledFacingRemaining = 0f
 
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
@@ -634,10 +636,16 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         return (horizontalAim + wobble).coerceIn(-0.85f, 0.85f)
     }
 
-    private fun playControlledAction(action: PlayerAction, duration: Float) {
+    private fun playControlledAction(
+        action: PlayerAction,
+        duration: Float,
+        horizontalAim: Float? = null
+    ) {
         skillMoveAnimationAction = action
         skillMoveAnimationRemaining = duration
         skillMoveElapsed = 0f
+        controlledFacingDirection = horizontalAim?.coerceIn(-0.85f, 0.85f)
+        controlledFacingRemaining = if (horizontalAim != null) duration else 0f
         controlledPlayer?.model?.setAction(action)
         currentControlledAction = action
     }
@@ -1035,6 +1043,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         ).coerceAtMost(1f)
 
         skillMoveAnimationRemaining = (skillMoveAnimationRemaining - dt).coerceAtLeast(0f)
+        controlledFacingRemaining = (controlledFacingRemaining - dt).coerceAtLeast(0f)
+        if (controlledFacingRemaining <= 0f) controlledFacingDirection = null
         skillMoveElapsed += dt
         if (skillMoveAnimationRemaining <= 0f) {
             skillMoveBallOffsetX = 0f
@@ -1617,6 +1627,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 matchPlayer.player.position == PlayerPosition.GOALKEEPER ->
                     (goalkeeperDiveDirections[matchPlayer.player.id] ?: 0f) *
                         if (matchPlayer.team == TeamSide.RED) -1f else 1f
+                matchPlayer === controlledPlayer && controlledFacingRemaining > 0f ->
+                    controlledFacingDirection ?: movementInputX
                 matchPlayer === controlledPlayer && skillMoveAnimationRemaining > 0f ->
                     if (skillMoveBallOffsetX >= 0f) 1f else -1f
                 matchPlayer === controlledPlayer -> movementInputX
@@ -1635,9 +1647,16 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val redTeam = matchPlayer.team == TeamSide.RED
             val defaultYaw = if (redTeam) Math.PI.toFloat() else 0f
             val playerVelocity = colliderByPlayerId[matchPlayer.player.id]?.velocity ?: BallVector3.ZERO
-            val targetYaw = if (playerVelocity.length() > 0.45f) {
-                kotlin.math.atan2(playerVelocity.x, playerVelocity.z)
-            } else defaultYaw
+            val targetYaw = when {
+                playerVelocity.length() > 0.45f ->
+                    kotlin.math.atan2(playerVelocity.x, playerVelocity.z)
+                matchPlayer === controlledPlayer && controlledFacingRemaining > 0f ->
+                    kotlin.math.atan2(
+                        controlledFacingDirection ?: 0f,
+                        if (redTeam) -1f else 1f
+                    )
+                else -> defaultYaw
+            }
             val previousYaw = facingYawByPlayerId[matchPlayer.player.id] ?: defaultYaw
             val yawDifference = kotlin.math.atan2(
                 sin(targetYaw - previousYaw),
