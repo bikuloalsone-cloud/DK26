@@ -110,15 +110,15 @@ class GameActivity : Activity(), GameCommandListener {
 
     override fun onGameCommand(command: GameCommand) {
         when (command) {
-            GameCommand.PASS_SHORT -> kick("PASSE", SkillAction.QUICK_CONTROL) { renderer.passBall(0f, modified(SkillAction.QUICK_CONTROL, .35f)) }
-            GameCommand.PASS_THROUGH -> kick("PASSE EN PROFONDEUR", SkillAction.THROUGH_PASS) { renderer.throughPassBall(0f, modified(SkillAction.THROUGH_PASS, .55f)) }
-            GameCommand.PASS_LONG -> kick("PASSE LONGUE", SkillAction.LONG_PASS) { renderer.longPassBall(0f, modified(SkillAction.LONG_PASS, .72f)) }
-            GameCommand.CROSS -> kick("CENTRE", SkillAction.LONG_PASS) { renderer.crossBall(.65f, modified(SkillAction.LONG_PASS, .68f)) }
-            GameCommand.SHOOT -> kick("TIR", SkillAction.FINESSE_SHOT) { renderer.shootBall(0f, modified(SkillAction.FINESSE_SHOT, .65f)) }
-            GameCommand.SHOOT_POWER -> kick("TIR PUISSANT", SkillAction.POWER_SHOT) { renderer.powerShotBall(0f, modified(SkillAction.POWER_SHOT, 1f)) }
-            GameCommand.SHOOT_PLACED -> kick("TIR PLACÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(.25f, modified(SkillAction.FINESSE_SHOT, .62f)) }
-            GameCommand.SHOOT_CURVE -> kick("TIR ENROULÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(-.40f, modified(SkillAction.FINESSE_SHOT, .75f)) }
-            GameCommand.SHOOT_VOLLEY -> kick("VOLÉE", SkillAction.AERIAL_DUEL) { renderer.shootBall(0f, modified(SkillAction.AERIAL_DUEL, .85f)) }
+            GameCommand.PASS_SHORT -> kick("PASSE", SkillAction.QUICK_CONTROL) { renderer.passBall(0f, .35f) }
+            GameCommand.PASS_THROUGH -> kick("PASSE EN PROFONDEUR", SkillAction.THROUGH_PASS) { renderer.throughPassBall(0f, .55f) }
+            GameCommand.PASS_LONG -> kick("PASSE LONGUE", SkillAction.LONG_PASS) { renderer.longPassBall(0f, .72f) }
+            GameCommand.CROSS -> kick("CENTRE", SkillAction.LONG_PASS) { renderer.crossBall(.65f, .68f) }
+            GameCommand.SHOOT -> kick("TIR", SkillAction.FINESSE_SHOT) { renderer.shootBall(0f, .65f, SkillAction.FINESSE_SHOT) }
+            GameCommand.SHOOT_POWER -> kick("TIR PUISSANT", SkillAction.POWER_SHOT) { renderer.powerShotBall(0f, 1f) }
+            GameCommand.SHOOT_PLACED -> kick("TIR PLACÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(.25f, .62f) }
+            GameCommand.SHOOT_CURVE -> kick("TIR ENROULÉ", SkillAction.FINESSE_SHOT) { renderer.placedShotBall(-.40f, .75f) }
+            GameCommand.SHOOT_VOLLEY -> kick("VOLÉE", SkillAction.AERIAL_DUEL) { renderer.shootBall(0f, .85f, SkillAction.AERIAL_DUEL) }
             GameCommand.SKILL_STEP_OVER -> performSkill(1, "PASSEMENT DE JAMBES")
             GameCommand.SKILL_ROULETTE -> performSkill(2, "ROULETTE")
             GameCommand.SKILL_ELASTICO -> performSkill(3, "ELASTICO")
@@ -155,10 +155,9 @@ class GameActivity : Activity(), GameCommandListener {
         show("$label • geste technique")
     }
 
-    private fun modified(action: SkillAction, base: Float): Float = MatchPlayerLoadout.power(this, action, base)
     private fun kick(label: String, action: SkillAction, run: () -> Unit) {
         gameView.queueEvent { run() }
-        show("$label • ${MatchPlayerLoadout.activePlayer(this)?.fullName ?: "Joueur DK26"} • ${action.name}")
+        show(label + " • " + action.name)
     }
 
     private fun updateScore(message: String) {
