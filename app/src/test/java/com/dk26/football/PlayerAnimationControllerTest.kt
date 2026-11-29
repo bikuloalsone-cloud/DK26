@@ -1,0 +1,62 @@
+package com.dk26.football
+
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class PlayerAnimationControllerTest {
+
+    @Test
+    fun everyGameplayActionProducesFiniteJointTransforms() {
+        PlayerAction.values().forEach { action ->
+            val controller = PlayerAnimationController()
+            controller.setAction(action)
+            repeat(12) {
+                val pose = controller.update(
+                    deltaSeconds = 1f / 60f,
+                    movementSpeed = 0.9f,
+                    direction = -0.7f
+                )
+                val values = listOf(
+                    pose.torso.rotationX, pose.torso.rotationY, pose.torso.rotationZ,
+                    pose.torso.offsetX, pose.torso.offsetY, pose.torso.offsetZ,
+                    pose.head.rotationX, pose.head.rotationY, pose.head.rotationZ,
+                    pose.leftArm.rotationX, pose.leftArm.rotationY, pose.leftArm.rotationZ,
+                    pose.rightArm.rotationX, pose.rightArm.rotationY, pose.rightArm.rotationZ,
+                    pose.leftLeg.rotationX, pose.leftLeg.rotationY, pose.leftLeg.rotationZ,
+                    pose.rightLeg.rotationX, pose.rightLeg.rotationY, pose.rightLeg.rotationZ
+                )
+                assertTrue("$action contient une valeur non finie", values.all { it.isFinite() })
+            }
+        }
+    }
+
+    @Test
+    fun goalkeeperDiveExtendsTheBodyLaterally() {
+        val controller = PlayerAnimationController()
+        controller.setAction(PlayerAction.GOALKEEPER_DIVE)
+
+        val pose = controller.update(
+            deltaSeconds = 0.35f,
+            movementSpeed = 1f,
+            direction = 1f
+        )
+
+        assertTrue("Le plongeon doit déplacer le corps vers le côté choisi", abs(pose.torso.offsetX) > 0.20f)
+    }
+
+    @Test
+    fun signatureSkillMovesHaveDifferentPoses() {
+        val stepOver = PlayerAnimationController().apply {
+            setAction(PlayerAction.STEP_OVER)
+        }.update(0.12f, 1f, -0.8f)
+
+        val roulette = PlayerAnimationController().apply {
+            setAction(PlayerAction.ROULETTE)
+        }.update(0.12f, 1f, -0.8f)
+
+        assertNotEquals(stepOver.leftLeg.rotationX, roulette.leftLeg.rotationX, 0.001f)
+        assertNotEquals(stepOver.torso.rotationY, roulette.torso.rotationY, 0.001f)
+    }
+}
