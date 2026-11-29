@@ -2333,6 +2333,36 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         shootBall(horizontalAim, power.coerceIn(0.70f, 1f), SkillAction.POWER_SHOT)
     }
 
+    /** Tête jouable uniquement quand le ballon arrive réellement à portée aérienne. */
+    fun headerBall(horizontalAim: Float, power: Float = 0.62f): Boolean {
+        val player = controlledPlayer ?: return false
+        val ball = ballPhysics.position
+        if (ball.y !in 0.72f..2.65f) return false
+        val dx = ball.x - player.x
+        val dz = ball.z - player.z
+        if (dx * dx + dz * dz > 3.24f) return false
+
+        val action = SkillAction.AERIAL_DUEL
+        val aim = applyControlledAccuracy(horizontalAim, action)
+        val direction = BallVector3(aim, 0f, 1f).normalized()
+        val effect = controlledSkillEffect(action)
+            ?: PlayerSkills.getEffect(PlayerSkills.createProfile(player.player), action)
+
+        // Heading, puissance physique et PlayStyle Aerial Threat donnent
+        // une vraie différence entre les joueurs dans les duels aériens.
+        val basePower = (power + player.player.attributes.heading / 500f).coerceIn(0.48f, 0.92f)
+        val finalPower = (basePower * effect.powerMultiplier).coerceIn(0.42f, 1f)
+        val goalZone = if (player.team == TeamSide.BLUE) ball.z > 33f else ball.z < -33f
+        val lift = if (goalZone) 0.10f else 0.24f
+
+        markOffsideAtPass(player.team)
+        lastBallTouchTeam = player.team
+        ballOwner = null
+        playControlledAction(PlayerAction.HEADER, 0.68f, aim)
+        ballPhysics.kick(direction, finalPower, lift)
+        return true
+    }
+
     private fun createBallDirection(horizontalAim: Float): BallVector3 {
         return BallVector3(horizontalAim.coerceIn(-0.85f, 0.85f), 0f, 1f).normalized()
     }
