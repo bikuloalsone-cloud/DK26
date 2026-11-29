@@ -1120,9 +1120,42 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         )
     }
 
-    fun passBall(horizontalAim: Float, power: Float = 0.35f) {
-        val direction = createBallDirection(horizontalAim)
+    /**
+     * Trouve un coéquipier réellement disponible et oriente la passe vers lui.
+     * Le léger biais horizontal permet de conserver une intention directionnelle
+     * tout en évitant les passes systématiquement envoyées dans le vide.
+     */
+    private fun createTeammatePassDirection(horizontalAim: Float, lead: Float): BallVector3 {
+        val carrier = controlledPlayer ?: return createBallDirection(horizontalAim)
+        val ball = ballPhysics.position
+        val candidates = animatedPlayers.filter {
+            it.matchPlayer.team == TeamSide.BLUE && it.matchPlayer !== carrier
+        }
+        val target = candidates.minByOrNull { entry ->
+            val teammate = entry.matchPlayer
+            val dx = teammate.x - ball.x
+            val dz = teammate.z - ball.z
+            val distance = sqrt(dx * dx + dz * dz)
+            val forwardPenalty = if (dz > 2f) 1.35f else 0f
+            val lanePenalty = kotlin.math.abs(dx - horizontalAim * 8f) * 0.16f
+            distance + forwardPenalty + lanePenalty
+        } ?: return createBallDirection(horizontalAim)
 
+        val receiver = target.matchPlayer
+        val dx = receiver.x - ball.x
+        val dz = receiver.z - ball.z
+        val distance = sqrt(dx * dx + dz * dz).coerceAtLeast(0.1f)
+        val leadDistance = (distance * lead).coerceIn(0.4f, 5.5f)
+        val direction = BallVector3(
+            dx + horizontalAim.coerceIn(-0.5f, 0.5f) * distance * 0.18f,
+            0f,
+            dz - leadDistance
+        ).normalized()
+        return if (direction.length() < 0.01f) createBallDirection(horizontalAim) else direction
+    }
+
+    fun passBall(horizontalAim: Float, power: Float = 0.35f) {
+        val direction = createTeammatePassDirection(horizontalAim, 0.035f)
         ballPhysics.pass(
             direction = direction,
             power = power.coerceIn(0.15f, 0.65f)
@@ -1130,8 +1163,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun throughPassBall(horizontalAim: Float, power: Float = 0.55f) {
-        val direction = createBallDirection(horizontalAim)
-
+        val direction = createTeammatePassDirection(horizontalAim, 0.18f)
         ballPhysics.throughPass(
             direction = direction,
             power = power.coerceIn(0.30f, 0.80f)
@@ -1139,8 +1171,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun longPassBall(horizontalAim: Float, power: Float = 0.72f) {
-        val direction = createBallDirection(horizontalAim)
-
+        val direction = createTeammatePassDirection(horizontalAim, 0.08f)
         ballPhysics.kick(
             direction = direction,
             power = power.coerceIn(0.45f, 0.90f),
