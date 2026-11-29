@@ -192,6 +192,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var skillMoveBallOffsetZ = 0f
     private var ballOwner: MatchPlayer? = null
     private var lastBallTouchTeam: TeamSide? = null
+    private val offsidePlayersAtPass = HashSet<String>()
+    private var offsideTeamAtPass: TeamSide? = null
     private var goalCelebrationRemaining = 0f
     private var pendingGoalRestart: TeamSide? = null
     private var cameraX = 0f
@@ -1909,6 +1911,105 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             power = applyControlledPower(action, power).coerceIn(0.25f, 1f),
             lift = if (action == SkillAction.POWER_SHOT) 0.08f else 0.12f
         )
+    }
+
+    /** Mémorise les joueurs en position de hors-jeu à l'instant précis de la passe. */
+    private fun markOffsideAtPass(attackingTeam: TeamSide) {
+        offsidePlayersAtPass.clear()
+        offsideTeamAtPass = attackingTeam
+        val defendingTeam = if (attackingTeam == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
+        val defenders = animatedPlayers
+            .filter { it.matchPlayer.team == defendingTeam }
+            .map { it.matchPlayer.z }
+        val ballZ = ballPhysics.position.z
+        val direction = if (attackingTeam == TeamSide.BLUE) 1f else -1f
+        val currentCarrierId = ballOwner?.player?.id
+        animatedPlayers.forEach { entry ->
+            val player = entry.matchPlayer
+            if (
+                player.team == attackingTeam &&
+                player.player.position != PlayerPosition.GOALKEEPER &&
+                player.player.id != currentCarrierId &&
+                OffsideRules.isOffside(
+                    attackerZ = player.z,
+                    ballZ = ballZ,
+                    defendingPlayerZ = defenders,
+                    attackDirection = direction
+                )
+            ) {
+                offsidePlayersAtPass.add(player.player.id)
+            }
+        }
+    }
+
+    private fun clearOffsidePhase() {
+        offsidePlayersAtPass.clear()
+        offsideTeamAtPass = null
+    }
+
+    /** Le hors-jeu est sanctionné lorsqu'un joueur marqué intervient réellement sur le ballon. */
+    private fun restartForOffside(offendingTeam: TeamSide) {
+        val restartTeam = if (offendingTeam == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
+        val ball = ballPhysics.position
+        val restartPlayer = animatedPlayers
+            .filter {
+                it.matchPlayer.team == restartTeam &&
+                    it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+            }
+            .minByOrNull {
+                val dx = it.matchPlayer.x - ball.x
+                val dz = it.matchPlayer.z - ball.z
+                dx * dx + dz * dz
+            }?.matchPlayer ?: return
+
+        val attackDirection = if (restartTeam == TeamSide.BLUE) 1f else -1f
+        restartPlayer.x = ball.x.coerceIn(-30f, 30f)
+        restartPlayer.z = (ball.z - attackDirection * 0.58f).coerceIn(-49f, 49f)
+        colliderByPlayerId[restartPlayer.player.id]?.apply {
+            position = BallVector3(restartPlayer.x, 0.42f, restartPlayer.z)
+            velocity = BallVector3.ZERO
+        }
+
+        clearOffsidePhase()
+        ballOwner = restartPlayer
+        lastBallTouchTeam = restartTeam
+        ballPhysics.reset(
+            BallVector3(
+                restartPlayer.x,
+                ballPhysics.config.radius,
+                restartPlayer.z + attackDirection * 0.58f
+            )
+        )
+        aiKickCooldown = 0.70f
+        cpuTackleCooldown = 0.70f
+        controlledVelocityX = 0f
+        controlledVelocityZ = 0f
+        movementInputX = 0f
+        movementInputY = 0f
+        skillMoveAnimationRemaining = 0f
+        currentControlledAction = null
+        restartPlayer.model.setAction(PlayerAction.FIRST_TOUCH)
+
+        val blueControl = if (restartTeam == TeamSide.BLUE) {
+            restartPlayer
+        } else {
+            animatedPlayers
+                .filter {
+                    it.matchPlayer.team == TeamSide.BLUE &&
+                        it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+                }
+                .minByOrNull {
+                    val dx = it.matchPlayer.x - restartPlayer.x
+                    val dz = it.matchPlayer.z - restartPlayer.z
+                    dx * dx + dz * dz
+                }?.matchPlayer
+        }
+        if (blueControl != null) {
+            controlledPlayer = blueControl
+            controlledCollider = colliderByPlayerId[blueControl.player.id]
+        }
+        cameraInitialized = false
+        onRestart?.invoke("COUP FRANC • HORS-JEU")
     }
 
     private fun isReceiverOnside(
