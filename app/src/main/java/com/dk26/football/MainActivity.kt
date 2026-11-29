@@ -1103,6 +1103,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 } else {
                     BallVector3(0f, 0.16f, attackDirection).normalized()
                 }
+                markOffsideAtPass(keeperCarrier.team)
                 lastBallTouchTeam = keeperCarrier.team
                 ballOwner = null
                 ballPhysics.kick(direction, 0.64f, 0.24f)
@@ -1389,6 +1390,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 val shotPower = (0.68f + carrier.player.attributes.shotPower / 310f).coerceIn(0.72f, 0.96f)
                 val spread = (1.10f - shotEffect.accuracyMultiplier).coerceIn(0.02f, 0.28f)
                 val adjustedAim = (aimX + (kotlin.random.Random.nextFloat() - 0.5f) * spread).coerceIn(-0.60f, 0.60f)
+                markOffsideAtPass(TeamSide.RED)
                 ballOwner = null
                 ballPhysics.shoot(
                     direction = BallVector3(adjustedAim, 0f, -1f).normalized(),
@@ -1890,6 +1892,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     // -------------------------------------------------
 
     fun shootBall(horizontalAim: Float, power: Float, action: SkillAction = SkillAction.FINESSE_SHOT) {
+        (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         val animation = when (action) {
@@ -2126,6 +2129,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     fun placedShotBall(horizontalAim: Float, power: Float = 0.62f) {
+        (controlledPlayer?.team ?: ballOwner?.team)?.let { markOffsideAtPass(it) }
         lastBallTouchTeam = controlledPlayer?.team ?: ballOwner?.team ?: lastBallTouchTeam
         ballOwner = null
         playControlledAction(PlayerAction.FINESSE_SHOT, 0.78f)
