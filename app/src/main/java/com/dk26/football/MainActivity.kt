@@ -280,7 +280,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     /** Passe au prochain joueur de champ bleu, comme le changement de joueur des jeux de football. */
     fun switchControlledPlayer() {
-        val bluePlayers = animatedPlayers.filter { it.matchPlayer.team == TeamSide.BLUE }
+        val bluePlayers = animatedPlayers.filter {
+            it.matchPlayer.team == TeamSide.BLUE &&
+                it.matchPlayer.player.position != PlayerPosition.GOALKEEPER
+        }
         if (bluePlayers.isEmpty()) return
         val currentIndex = bluePlayers.indexOfFirst { it.matchPlayer === controlledPlayer }
         val next = bluePlayers[(currentIndex + 1).mod(bluePlayers.size)]
@@ -693,6 +696,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         var animationOffset = 0
 
         for (team in teams) {
+            val blueStarter = if (team.side == TeamSide.BLUE) {
+                team.players.filter { it.player.position != PlayerPosition.GOALKEEPER }
+                    .maxByOrNull { it.player.overallRating }
+            } else null
             for ((playerIndex, matchPlayer) in team.players.withIndex()) {
 
                 val model = matchPlayer.model
@@ -729,12 +736,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 colliderByPlayerId[matchPlayer.player.id] = collider
                 playerHomePositions[matchPlayer.player.id] = matchPlayer.x to matchPlayer.z
 
-                // Le dernier joueur de l'équipe bleue
-                // devient le joueur commandé.
-                if (
-                    matchPlayer.team == TeamSide.BLUE &&
-                    playerIndex == team.players.lastIndex
-                ) {
+                // Le meilleur joueur de champ disponible est contrôlé au coup d'envoi.
+                if (matchPlayer === blueStarter) {
                     controlledPlayer = matchPlayer
                     controlledCollider = collider
                 }
@@ -1496,8 +1499,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
         val effect = PlayerSkills.getEffect(profile, controlAction)
         val touchDistance = (0.82f - (effect.controlMultiplier - 1f) * 0.10f).coerceIn(0.58f, 0.86f)
-        val moveOffsetX = if (controlled && skillMoveAnimationRemaining > 0f) skillMoveBallOffsetX else 0f
-        val moveOffsetZ = if (controlled && skillMoveAnimationRemaining > 0f) skillMoveBallOffsetZ else 0f
+        val skillDuration = when (skillMoveAnimationAction) {
+            PlayerAction.STEP_OVER -> 0.68f
+            PlayerAction.ROULETTE -> 0.82f
+            PlayerAction.ELASTICO -> 0.56f
+            PlayerAction.RAINBOW_FLICK -> 0.88f
+            else -> 0.85f
+        }
+        val skillProgress = (skillMoveElapsed / skillDuration).coerceIn(0f, 1f)
+        val moveEnvelope = if (controlled && skillMoveAnimationRemaining > 0f) {
+            sin(skillProgress * Math.PI).toFloat()
+        } else 0f
+        val moveOffsetX = skillMoveBallOffsetX * moveEnvelope
+        val moveOffsetZ = skillMoveBallOffsetZ * moveEnvelope
         val target = BallVector3(
             owner.x + direction.x * touchDistance + moveOffsetX,
             ballPhysics.config.radius,
