@@ -29,7 +29,13 @@ class CareerProgress(context: Context) {
         normalizedCoins(), readRoster()
     )
 
-    private fun normalizedCoins(): Long {\n        val value = longValue(KEY_COINS, STARTING_COINS)\n        if (value > 1_000_000L) { preferences.edit().putLong(KEY_COINS, STARTING_COINS).apply(); return STARTING_COINS }\n        return value.coerceAtLeast(0L)\n    }\n\n    @Synchronized fun spendCoins(amount: Long): Boolean {
+    private fun normalizedCoins(): Long {
+        val value = longValue(KEY_COINS, STARTING_COINS)
+        if (value > 1_000_000L) { preferences.edit().putLong(KEY_COINS, STARTING_COINS).apply(); return STARTING_COINS }
+        return value.coerceAtLeast(0L)
+    }
+
+    @Synchronized fun spendCoins(amount: Long): Boolean {
         if (amount <= 0L) return false
         val current = load().coins
         if (current < amount) return false
