@@ -1,0 +1,64 @@
+package com.dk26.football
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+
+interface GameCommandListener {
+    fun onGameCommand(command: GameCommand)
+}
+
+enum class GameCommand {
+    PASS_SHORT, PASS_THROUGH, PASS_LONG, CROSS,
+    SHOOT, SHOOT_POWER, SHOOT_PLACED, SHOOT_CURVE, SHOOT_VOLLEY,
+    TACKLE_STANDING, TACKLE_SLIDE, PRESSING_ON, PRESSING_OFF,
+    PLAN_DEFENSIVE, PLAN_BALANCED, PLAN_ATTACKING, END_MATCH
+}
+
+/** Contrôles tactiles originaux DK26. Les boutons restent indépendants du rendu OpenGL. */
+class GameControlsOverlay(context: Context, listener: GameCommandListener) : FrameLayout(context) {
+    init {
+        isClickable = false
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(175, 5, 17, 13)); cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.argb(180, 110, 190, 135))
+            }
+        }
+        fun addRow(vararg entries: Pair<String, GameCommand>) {
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            entries.forEach { (label, command) ->
+                val button = Button(context).apply {
+                    text = label; textSize = 9f; isAllCaps = false; setTextColor(Color.WHITE)
+                    typeface = Typeface.DEFAULT_BOLD
+                    background = GradientDrawable().apply { setColor(Color.rgb(24, 91, 57)); cornerRadius = dp(8).toFloat() }
+                    setOnClickListener { listener.onGameCommand(command) }
+                    setPadding(dp(2), 0, dp(2), 0)
+                }
+                row.addView(button, LinearLayout.LayoutParams(dp(74), dp(35)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+            }
+            panel.addView(row)
+        }
+        addRow("PASSE" to GameCommand.PASS_SHORT, "PROFONDE" to GameCommand.PASS_THROUGH)
+        addRow("LONGUE" to GameCommand.PASS_LONG, "CENTRE" to GameCommand.CROSS)
+        addRow("TIR" to GameCommand.SHOOT, "PUISSANT" to GameCommand.SHOOT_POWER)
+        addRow("PLACÉ" to GameCommand.SHOOT_PLACED, "ENROULÉ" to GameCommand.SHOOT_CURVE)
+        addRow("VOLÉE" to GameCommand.SHOOT_VOLLEY, "TACLE" to GameCommand.TACKLE_STANDING)
+        addRow("GLISSADE" to GameCommand.TACKLE_SLIDE, "PRESSING" to GameCommand.PRESSING_ON)
+        addRow("STOP PRESS" to GameCommand.PRESSING_OFF, "DÉFENSIF" to GameCommand.PLAN_DEFENSIVE)
+        addRow("ÉQUILIBRÉ" to GameCommand.PLAN_BALANCED, "OFFENSIF" to GameCommand.PLAN_ATTACKING)
+        addRow("TERMINER" to GameCommand.END_MATCH)
+        addView(panel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, dp(8), dp(8))
+        })
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+}
