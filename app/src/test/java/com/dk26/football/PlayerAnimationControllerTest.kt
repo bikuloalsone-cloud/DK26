@@ -37,11 +37,18 @@ class PlayerAnimationControllerTest {
         val controller = PlayerAnimationController()
         controller.setAction(PlayerAction.GOALKEEPER_DIVE)
 
-        val pose = controller.update(
-            deltaSeconds = 0.35f,
+        var pose = controller.update(
+            deltaSeconds = 0.10f,
             movementSpeed = 1f,
             direction = 1f
         )
+        repeat(3) {
+            pose = controller.update(
+                deltaSeconds = 0.10f,
+                movementSpeed = 1f,
+                direction = 1f
+            )
+        }
 
         assertTrue("Le plongeon doit déplacer le corps vers le côté choisi", abs(pose.torso.offsetX) > 0.20f)
     }
