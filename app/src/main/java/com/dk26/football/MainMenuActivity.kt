@@ -32,10 +32,10 @@ class MainMenuActivity : Activity() {
         addMode(content,"TOURNOI","Compétition hors ligne",MatchSetup.Mode.TOURNAMENT)
         addMode(content,"ENTRAÎNEMENT","Prendre le contrôle et travailler les gestes",MatchSetup.Mode.TRAINING)
         addButton(content,"CENTRE DE CLUB DK26","Formations, tactiques, stade et entraînement quotidien") { startActivity(Intent(this,ClubHubActivity::class.java)) }
-        addButton(content,"MARCHÉ DES LÉGENDES","Recruter et collectionner des joueurs") { startActivity(Intent(this,TransferMarketActivity::class.java)) }
+        addButton(content,"MARCHÉ DES TRANSFERTS","30 légendes historiques + 1 000 jeunes prospects fictifs") { startActivity(Intent(this,TransferMarketActivity::class.java)) }
         addButton(content,"BOUTIQUE GEMMES & PACKS","Packs à 3 000 gemmes • récompense quotidienne") { startActivity(Intent(this,PackShopActivity::class.java)) }
         addButton(content,"PROGRESSION JOUEUR","Améliorer les compétences de la carte active") { startActivity(Intent(this,PlayerDevelopmentActivity::class.java)) }
-        addButton(content,"ÉVÉNEMENT : ÉTOILE DE TURIN","Carte Alessandro Del Piero • 10 PlayStyles") { startActivity(Intent(this,DelPieroEventActivity::class.java)) }
+        addButton(content,"ÉVÉNEMENT : ÉTOILE DE TURIN","Carte Alessandro Del Piero • 5 PlayStyles • 10 compétences") { startActivity(Intent(this,DelPieroEventActivity::class.java)) }
         addButton(content,"NOUVELLE SAISON","Réinitialiser le classement") { progress.startNewSeason();refreshStats() }
         addButton(content,"RENOMMER MON CLUB","Choisir le nom de ton club") { showRenameDialog() }
         setContentView(scroll)
