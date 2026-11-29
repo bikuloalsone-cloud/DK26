@@ -183,6 +183,22 @@ object PlayerSkills {
         }
     }
 
+    /**
+     * Multiplicateur de sprint réservé aux joueurs qui possèdent SPEED_BURST.
+     * Le rythme de base du joueur est déjà appliqué par le moteur de déplacement ;
+     * on ne renvoie donc ici que le bonus relatif du PlayStyle et de son entraînement.
+     */
+    fun getSprintMultiplier(
+        profile: PlayerSkillProfile,
+        trainingBonusPercent: Int = 0
+    ): Float {
+        if (PlayStyle.SPEED_BURST !in profile.playStyles) return 1f
+        val baseSpeed = 0.70f + profile.speed.coerceIn(1, 99) / 100f
+        val trainedSpeed = getEffect(profile, SkillAction.SPEED_BURST).speedMultiplier
+        val trainingMultiplier = 1f + trainingBonusPercent.coerceIn(0, 20) / 100f
+        return (trainedSpeed / baseSpeed * trainingMultiplier).coerceIn(1f, 1.40f)
+    }
+
     fun getWeakFootAccuracy(profile: PlayerSkillProfile): Float {
         return when (profile.weakFoot.coerceIn(1, 5)) {
             1 -> 0.55f
