@@ -29,7 +29,8 @@ enum class PlayerAction {
     FINESSE_SHOT,
     VOLLEY,
     GOAL_CELEBRATION,
-    GOALKEEPER_CATCH
+    GOALKEEPER_CATCH,
+    THROW_IN
 }
 
 data class JointTransform(
@@ -80,7 +81,8 @@ class PlayerAnimationController {
                 PlayerAction.FINESSE_SHOT,
                 PlayerAction.VOLLEY,
                 PlayerAction.GOAL_CELEBRATION,
-                PlayerAction.GOALKEEPER_CATCH
+                PlayerAction.GOALKEEPER_CATCH,
+                PlayerAction.THROW_IN
             )) {
                 phase = 0f
             }
@@ -124,6 +126,7 @@ class PlayerAnimationController {
             PlayerAction.VOLLEY -> 6.8f
             PlayerAction.GOAL_CELEBRATION -> 4.4f
             PlayerAction.GOALKEEPER_CATCH -> 4.8f
+            PlayerAction.THROW_IN -> 4.6f
         }
 
         val activity = when (currentAction) {
@@ -457,6 +460,22 @@ class PlayerAnimationController {
                 torsoTurn = turnDirection * 0.08f
                 jumpHeight = gather * 0.025f
             }
+
+            PlayerAction.THROW_IN -> {
+                val progress = (actionTime / 0.90f).coerceIn(0f, 1f)
+                val release = if (progress < 0.48f) {
+                    0f
+                } else {
+                    sin(((progress - 0.48f) / 0.52f).coerceIn(0f, 1f) * PI).toFloat()
+                }
+                leftLeg = 0.08f
+                rightLeg = -0.08f
+                leftArm = -1.18f + release * 0.74f
+                rightArm = -1.18f + release * 0.74f
+                torsoLean = -0.12f - release * 0.10f
+                torsoTurn = turnDirection * 0.18f
+                jumpHeight = release * 0.035f
+            }
         }
 
         val breathing = if (currentAction == PlayerAction.IDLE) {
@@ -479,6 +498,7 @@ class PlayerAnimationController {
             PlayerAction.POWER_SHOT -> turnDirection * 0.16f
             PlayerAction.VOLLEY -> turnDirection * 0.12f
             PlayerAction.GOALKEEPER_CATCH -> turnDirection * 0.08f
+            PlayerAction.THROW_IN -> turnDirection * 0.18f
             else -> 0f
         }
 
