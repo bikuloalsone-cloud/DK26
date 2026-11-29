@@ -15,6 +15,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import java.util.Locale
 
@@ -26,6 +27,8 @@ class GameActivity : Activity(), GameCommandListener {
     private lateinit var renderer: DK26Renderer
     private lateinit var statusText: TextView
     private lateinit var clockText: TextView
+    private lateinit var staminaText: TextView
+    private lateinit var staminaBar: ProgressBar
     private lateinit var setup: MatchSetup
     private lateinit var career: CareerProgress
     private lateinit var economy: PackEconomy
@@ -77,6 +80,15 @@ class GameActivity : Activity(), GameCommandListener {
             }
         )
         renderer.setTacticalMovementMultiplier(mentalityMultiplier())
+        renderer.onPlayerHud = { staminaRatio, playerName, action ->
+            handler.post {
+                if (!isFinishing && ::staminaText.isInitialized && ::staminaBar.isInitialized) {
+                    val percent = (staminaRatio.coerceIn(0f, 1f) * 100f).toInt()
+                    staminaBar.progress = percent
+                    staminaText.text = "ÉNERGIE $percent% • $action"
+                }
+            }
+        }
         renderer.onGoal = { event ->
             handler.post {
                 if (isFinishing || resultRecorded) return@post
@@ -99,6 +111,23 @@ class GameActivity : Activity(), GameCommandListener {
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(5) })
         clockText = makeLabel("MATCH 00:00", 12f)
         root.addView(clockText, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(dp(8), dp(5), 0, 0) })
+
+        val staminaRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        staminaText = makeLabel("ÉNERGIE 100% • IDLE", 10f)
+        staminaRow.addView(staminaText, LinearLayout.LayoutParams(-2, -2))
+        staminaBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 100
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(80, 220, 125))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(150, 20, 35, 28))
+        }
+        staminaRow.addView(staminaBar, LinearLayout.LayoutParams(dp(115), dp(10)).apply {
+            leftMargin = dp(7)
+        })
+        top.addView(staminaRow)
 
         val stick = VirtualJoystickView(this).apply {
             onMove = { x, y ->
