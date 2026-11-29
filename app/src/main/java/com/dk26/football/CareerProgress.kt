@@ -26,10 +26,10 @@ class CareerProgress(context: Context) {
         preferences.getInt(KEY_LOSSES, 0).coerceAtLeast(0),
         preferences.getInt(KEY_GF, 0).coerceAtLeast(0),
         preferences.getInt(KEY_GA, 0).coerceAtLeast(0),
-        longValue(KEY_COINS, STARTING_COINS).coerceIn(0L, MAX_CURRENCY), readRoster()
+        normalizedCoins(), readRoster()
     )
 
-    @Synchronized fun spendCoins(amount: Long): Boolean {
+    private fun normalizedCoins(): Long {\n        val value = longValue(KEY_COINS, STARTING_COINS)\n        if (value > 1_000_000L) { preferences.edit().putLong(KEY_COINS, STARTING_COINS).apply(); return STARTING_COINS }\n        return value.coerceAtLeast(0L)\n    }\n\n    @Synchronized fun spendCoins(amount: Long): Boolean {
         if (amount <= 0L) return false
         val current = load().coins
         if (current < amount) return false
@@ -97,7 +97,7 @@ class CareerProgress(context: Context) {
         const val KEY_WINS="wins"; const val KEY_DRAWS="draws"; const val KEY_LOSSES="losses"
         const val KEY_GF="goals_for"; const val KEY_GA="goals_against"; const val KEY_COINS="coins"
         const val KEY_ROSTER="roster"; const val DEFAULT_CLUB="DK United"
-        const val STARTING_COINS=999_999_999_999_999L
+        const val STARTING_COINS=10_000L
         const val MAX_CURRENCY=9_000_000_000_000_000L
         const val MAX_PLAYER_PRICE=20_000
     }
