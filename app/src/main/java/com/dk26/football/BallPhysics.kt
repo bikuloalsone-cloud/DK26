@@ -73,7 +73,10 @@ data class BallPlayerCollider(
     var position: BallVector3,
     var radius: Float = 0.38f,
     var velocity: BallVector3 = BallVector3.ZERO,
-    val playerId: String = ""
+    val playerId: String = "",
+    val isGoalkeeper: Boolean = false,
+    val goalkeeperHandling: Int = 60,
+    val goalkeeperReflexes: Int = 60
 )
 
 /**
@@ -91,6 +94,8 @@ enum class BallEventType {
     KICKED,
     GROUND_BOUNCE,
     PLAYER_COLLISION,
+    GOALKEEPER_SAVE,
+    GOALKEEPER_CATCH,
     POST_COLLISION,
     CROSSBAR_COLLISION,
     GOAL,
@@ -441,24 +446,67 @@ class BallPhysics(
             val normalSpeed = relativeVelocity.dot(normal)
 
             if (normalSpeed < 0f) {
-                val restitution = 0.55f
-
-                val impulse = normal * (
-                    -(1f + restitution) * normalSpeed
-                )
-
-                velocity += impulse
-
+                val playerId = player.playerId.takeIf { it.isNotBlank() }
                 val playerSpeed = player.velocity.length()
 
-                events.add(
-                    BallEvent(
-                        BallEventType.PLAYER_COLLISION,
-                        position,
-                        max(abs(normalSpeed), playerSpeed),
-                        playerId = player.playerId.takeIf { it.isNotBlank() }
+                if (player.isGoalkeeper) {
+                    val incomingSpeed = relativeVelocity.length()
+                    val handling = player.goalkeeperHandling.coerceIn(1, 99)
+                    val reflexes = player.goalkeeperReflexes.coerceIn(1, 99)
+                    val lateralDistance = abs(position.x - player.position.x)
+                    val verticalDistance = abs(position.y - player.position.y)
+                    val depthDistance = abs(position.z - player.position.z)
+                    val catchSpeedLimit = (3.6f + handling * 0.055f).coerceIn(3.8f, 9.0f)
+                    val centralReach = lateralDistance < player.radius * 0.55f &&
+                        verticalDistance < 1.25f &&
+                        depthDistance < player.radius * 1.25f
+
+                    if (incomingSpeed <= catchSpeedLimit && centralReach) {
+                        // Le gardien sécurise le ballon entre ses mains.
+                        position = player.position + normal * (minimumDistance - 0.015f)
+                        velocity = BallVector3.ZERO
+                        spin = BallVector3.ZERO
+                        isMoving = false
+                        events.add(
+                            BallEvent(
+                                BallEventType.GOALKEEPER_CATCH,
+                                position,
+                                handling / 99f,
+                                playerId
+                            )
+                        )
+                        return
+                    }
+
+                    // Parade : réflexes et prise d'appui ajoutent une déviation latérale.
+                    val restitution = (0.72f + reflexes / 330f).coerceIn(0.74f, 1.02f)
+                    val impulse = normal * (-(1f + restitution) * normalSpeed)
+                    velocity += impulse
+                    val lateral = BallVector3(normal.z, 0f, -normal.x)
+                    val side = if (position.x >= player.position.x) 1f else -1f
+                    velocity += lateral * (side * reflexes / 99f * 1.65f)
+                    velocity *= 0.92f
+                    events.add(
+                        BallEvent(
+                            BallEventType.GOALKEEPER_SAVE,
+                            position,
+                            max(abs(normalSpeed), playerSpeed),
+                            playerId
+                        )
                     )
-                )
+                } else {
+                    val restitution = 0.55f
+                    val impulse = normal * (-(1f + restitution) * normalSpeed)
+                    velocity += impulse
+                    events.add(
+                        BallEvent(
+                            BallEventType.PLAYER_COLLISION,
+                            position,
+                            max(abs(normalSpeed), playerSpeed),
+                            playerId = playerId
+                        )
+                    )
+                }
             }
         }
     }
