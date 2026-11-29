@@ -338,7 +338,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val clearance = BallVector3(
             (-playerDx * 0.08f).coerceIn(-0.25f, 0.25f),
             0f,
-            -1f
+            1f
         ).normalized()
         ballOwner = null
         ballPhysics.kick(clearance, if (slide) 0.48f else 0.36f, 0.025f)
@@ -388,22 +388,22 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             1 -> {
                 action = PlayerAction.STEP_OVER
                 offsetX = escapeSide * 0.48f
-                offsetZ = -0.60f
+                offsetZ = 0.60f
             }
             2 -> {
                 action = PlayerAction.ROULETTE
                 offsetX = escapeSide * 0.68f
-                offsetZ = -0.30f
+                offsetZ = 0.30f
             }
             3 -> {
                 action = PlayerAction.ELASTICO
                 offsetX = -escapeSide * 0.72f
-                offsetZ = -0.58f
+                offsetZ = 0.58f
             }
             else -> {
                 action = PlayerAction.RAINBOW_FLICK
                 offsetX = escapeSide * 0.12f
-                offsetZ = -0.62f
+                offsetZ = 0.62f
             }
         }
 
@@ -429,7 +429,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         if (move == 4) {
             // Le sombrero soulève réellement le ballon ; il quitte la possession jusqu'à sa retombée.
             ballOwner = null
-            val flick = BallVector3(offsetX * 0.35f, 0f, -1f).normalized()
+            val flick = BallVector3(offsetX * 0.35f, 0f, 1f).normalized()
             ballPhysics.kick(flick, 0.34f, 0.58f)
         } else {
             ballOwner = controlled
@@ -694,8 +694,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         Matrix.setLookAtM(
             view, 0,
-            cameraX * 0.92f, 22f, cameraZ + 26f,
-            cameraX, 0.20f, cameraZ - 10f,
+            cameraX * 0.92f, 22f, cameraZ - 26f,
+            cameraX, 0.20f, cameraZ + 10f,
             0f, 1f, 0f
         )
         Matrix.multiplyMM(viewProjection, 0, projection, 0, view, 0)
@@ -864,7 +864,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
             // Le haut du joystick avance vers le but adverse.
             player.z = (
-                player.z -
+                player.z +
                     movementInputY / inputLength * speed
                 ).coerceIn(-50f, 50f)
         }
@@ -1034,8 +1034,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val ballLow = ball.y < 1.8f
             if (closeEnough && ballLow) {
                 val aimX = (-ball.x / 30f).coerceIn(-0.45f, 0.45f)
-                val isShootingRange = ball.z > 27f
-                val direction = BallVector3(aimX, 0f, 1f).normalized()
+                val isShootingRange = ball.z < -27f
+                val direction = BallVector3(aimX, 0f, -1f).normalized()
                 ballOwner = null
                 ballPhysics.kick(
                     direction = direction,
@@ -1429,7 +1429,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val dx = teammate.x - ball.x
             val dz = teammate.z - ball.z
             val distance = sqrt(dx * dx + dz * dz)
-            val forwardPenalty = if (dz > 2f) 1.35f else 0f
+            val forwardPenalty = if (dz < -2f) 1.35f else 0f
             val lanePenalty = kotlin.math.abs(dx - horizontalAim * 8f) * 0.16f
             distance + forwardPenalty + lanePenalty
         } ?: return createBallDirection(horizontalAim)
@@ -1442,7 +1442,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         return BallVector3(
             dx + horizontalAim.coerceIn(-0.5f, 0.5f) * distance * 0.18f,
             0f,
-            dz - leadDistance
+            dz + leadDistance
         ).normalized()
     }
 
@@ -1506,7 +1506,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     }
 
     private fun createBallDirection(horizontalAim: Float): BallVector3 {
-        return BallVector3(horizontalAim.coerceIn(-0.85f, 0.85f), 0f, -1f).normalized()
+        return BallVector3(horizontalAim.coerceIn(-0.85f, 0.85f), 0f, 1f).normalized()
     }
 
     private fun updateBall(deltaSeconds: Float) {
@@ -1556,9 +1556,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val controlled = owner === controlledPlayer
         val inputLength = sqrt(movementInputX * movementInputX + movementInputY * movementInputY)
         val direction = if (controlled && inputLength > 0.08f) {
-            BallVector3(movementInputX / inputLength, 0f, -movementInputY / inputLength)
+            BallVector3(movementInputX / inputLength, 0f, movementInputY / inputLength)
         } else {
-            BallVector3(0f, 0f, if (owner.team == TeamSide.BLUE) -1f else 1f)
+            BallVector3(0f, 0f, if (owner.team == TeamSide.BLUE) 1f else -1f)
         }
         val profile = PlayerSkills.createProfile(owner.player)
         val controlAction = if (controlled && inputLength > 0.08f) {
