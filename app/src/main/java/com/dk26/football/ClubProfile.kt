@@ -48,7 +48,7 @@ class ClubProfile(context: Context) {
     companion object {
         val FORMATIONS = listOf(
             "4-2-3-1", "4-3-3", "3-5-2",
-            "4-4-2", "4-1-2-1-2", "5-3-2"
+            "4-4-2", "4-1-2-1-2", "4-2-2-2", "5-3-2"
         )
         val MENTALITIES = listOf("DÉFENSIF", "ÉQUILIBRÉ", "OFFENSIF")
         private val FACILITIES = setOf("stadium", "training", "medical", "commercial")
