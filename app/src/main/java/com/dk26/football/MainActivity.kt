@@ -1961,7 +1961,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val goalKick: Boolean
         val message: String
 
-        if (outsideTouchline || !outsideEndline) {
+        if (!outsideEndline) {
             side = if (lastTouch == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
             val lineX = if (outPosition.x >= 0f) 1f else -1f
             restartPosition = BallVector3(
