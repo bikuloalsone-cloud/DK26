@@ -132,6 +132,7 @@ class BallPhysics(
         private set
 
     private val events = ArrayList<BallEvent>(8)
+    private var capturedThisFrame = false
 
     private val safeRadius = config.radius.coerceAtLeast(0.01f)
 
