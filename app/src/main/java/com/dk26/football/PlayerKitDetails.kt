@@ -50,6 +50,7 @@ object PlayerKitDetails {
         var cursorX = -totalWidth * 0.5f
         val topY = 1.285f
         val frontZ = 0.1535f
+        val numberVertices = ArrayList<Float>()
 
         text.forEach { digit ->
             val pattern = digits[digit] ?: digits['0']!!
@@ -58,16 +59,19 @@ object PlayerKitDetails {
                     if (pattern[row][column] != '1') continue
                     val x = cursorX + column * (cellWidth + cellGapX) + cellWidth * 0.5f
                     val y = topY - row * (cellHeight + cellGapY) - cellHeight * 0.5f
-                    parts.add(
-                        PlayerGeometryPart(
-                            name = "JerseyNumber",
-                            vertices = quad(x, y, frontZ, cellWidth, cellHeight),
-                            color = numberColor.copyOf()
-                        )
-                    )
+                    numberVertices.addAll(quad(x, y, frontZ, cellWidth, cellHeight).asIterable())
                 }
             }
             cursorX += digitWidth + 0.009f
+        }
+        if (numberVertices.isNotEmpty()) {
+            parts.add(
+                PlayerGeometryPart(
+                    name = "JerseyNumber",
+                    vertices = numberVertices.toFloatArray(),
+                    color = numberColor.copyOf()
+                )
+            )
         }
 
         // Petit écusson rond sur le côté gauche de la poitrine.
