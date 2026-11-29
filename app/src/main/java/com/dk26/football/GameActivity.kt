@@ -21,7 +21,11 @@ import java.util.Locale
 
 /** Match hors ligne : rendu 3D, commandes tactiles, tactiques et rapport de match. */
 class GameActivity : Activity(), GameCommandListener {
-    companion object { const val EXTRA_MATCH_SETUP = "com.dk26.football.MATCH_SETUP" }
+    companion object {
+        const val EXTRA_MATCH_SETUP = "com.dk26.football.MATCH_SETUP"
+        private const val MATCH_DURATION_SECONDS = 90L * 60L
+        private const val GAME_SECONDS_PER_REAL_SECOND = 15L
+    }
 
     private lateinit var gameView: GLSurfaceView
     private lateinit var renderer: DK26Renderer
@@ -45,9 +49,22 @@ class GameActivity : Activity(), GameCommandListener {
     private val tick = object : Runnable {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
-            if (lastTick != 0L) seconds += (now - lastTick) / 1000L
+            if (lastTick != 0L) {
+                val elapsedRealSeconds = ((now - lastTick) / 1000L).coerceAtLeast(0L)
+                seconds = (seconds + elapsedRealSeconds * GAME_SECONDS_PER_REAL_SECOND)
+                    .coerceAtMost(MATCH_DURATION_SECONDS)
+            }
             lastTick = now
-            clockText.text = String.format(Locale.ROOT, "MATCH %02d:%02d", seconds / 60, seconds % 60)
+            clockText.text = String.format(
+                Locale.ROOT,
+                "MATCH %02d:%02d",
+                seconds / 60,
+                seconds % 60
+            )
+            if (seconds >= MATCH_DURATION_SECONDS) {
+                finishMatch()
+                return
+            }
             handler.postDelayed(this, 1000)
         }
     }
