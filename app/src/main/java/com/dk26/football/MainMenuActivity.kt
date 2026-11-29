@@ -42,10 +42,39 @@ class MainMenuActivity : Activity() {
     }
     private fun addMode(parent:LinearLayout,title:String,subtitle:String,mode:MatchSetup.Mode) {
         addButton(parent,title,subtitle) {
-            val s=progress.load(); val difficulty=if(mode==MatchSetup.Mode.TRAINING) MatchSetup.Difficulty.EASY else MatchSetup.Difficulty.entries.random()
-            val away=when(mode){MatchSetup.Mode.TRAINING->"Entraînement";MatchSetup.Mode.CAREER->OfflineCompetition.nextOpponent(s.played,s.clubName);MatchSetup.Mode.TOURNAMENT->OfflineCompetition.nextOpponent(s.played/2,s.clubName);else->"Défi ${difficulty.name}"}
-            startActivity(Intent(this,GameActivity::class.java).putExtra(GameActivity.EXTRA_MATCH_SETUP,MatchSetup(mode,s.clubName,away,difficulty).toJson()))
+            if (mode == MatchSetup.Mode.TRAINING) {
+                launchMode(mode, MatchSetup.Difficulty.EASY)
+            } else {
+                val levels = arrayOf(
+                    "FACILE • pour débuter",
+                    "NORMAL • équilibré",
+                    "DIFFICILE • adversaire plus rapide",
+                    "LÉGENDE • défi maximal"
+                )
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Choisir la difficulté")
+                    .setItems(levels) { dialog, which ->
+                        launchMode(mode, MatchSetup.Difficulty.values()[which])
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton("ANNULER", null)
+                    .show()
+            }
         }
+    }
+
+    private fun launchMode(mode: MatchSetup.Mode, difficulty: MatchSetup.Difficulty) {
+        val s = progress.load()
+        val away = when (mode) {
+            MatchSetup.Mode.TRAINING -> "Entraînement"
+            MatchSetup.Mode.CAREER -> OfflineCompetition.nextOpponent(s.played, s.clubName)
+            MatchSetup.Mode.TOURNAMENT -> OfflineCompetition.nextOpponent(s.played / 2, s.clubName)
+            else -> "Défi ${difficulty.name}"
+        }
+        startActivity(
+            Intent(this, GameActivity::class.java)
+                .putExtra(GameActivity.EXTRA_MATCH_SETUP, MatchSetup(mode, s.clubName, away, difficulty).toJson())
+        )
     }
     private fun addButton(parent:LinearLayout,title:String,subtitle:String,action:()->Unit) {
         val button=Button(this).apply { text="$title\n$subtitle";textSize=14f;isAllCaps=false;setTextColor(Color.WHITE);typeface=Typeface.DEFAULT_BOLD;background=GradientDrawable().apply { setColor(Color.rgb(19,76,49));cornerRadius=dp(12).toFloat();setStroke(dp(1),Color.rgb(80,175,112)) };setOnClickListener{action()} }
