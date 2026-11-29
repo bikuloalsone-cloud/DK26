@@ -149,6 +149,17 @@ class BallPhysics(
     }
 
     /**
+     * Contrôle rapproché du ballon pendant le dribble.
+     * Le ballon reste libre dès qu'une passe, un tir ou un duel le libère.
+     */
+    fun control(newPosition: BallVector3, playerVelocity: BallVector3 = BallVector3.ZERO) {
+        position = newPosition.copy(y = max(safeRadius, newPosition.y))
+        velocity = BallVector3(playerVelocity.x, 0f, playerVelocity.z)
+        spin = BallVector3.ZERO
+        isMoving = velocity.length() > 0.025f
+    }
+
+    /**
      * Frappe générale.
      */
     fun kick(
