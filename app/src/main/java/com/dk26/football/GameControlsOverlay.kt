@@ -17,7 +17,7 @@ enum class GameCommand {
     PASS_SHORT, PASS_THROUGH, PASS_LONG, CROSS,
     SHOOT, SHOOT_POWER, SHOOT_PLACED, SHOOT_CURVE, SHOOT_VOLLEY,
     TACKLE_STANDING, TACKLE_SLIDE, PRESSING_ON, PRESSING_OFF,
-    PLAN_DEFENSIVE, PLAN_BALANCED, PLAN_ATTACKING, END_MATCH
+    PLAN_DEFENSIVE, PLAN_BALANCED, PLAN_ATTACKING, SWITCH_PLAYER, END_MATCH
 }
 
 /** Contrôles tactiles originaux DK26. Les boutons restent indépendants du rendu OpenGL. */
@@ -54,7 +54,7 @@ class GameControlsOverlay(context: Context, listener: GameCommandListener) : Fra
         addRow("GLISSADE" to GameCommand.TACKLE_SLIDE, "PRESSING" to GameCommand.PRESSING_ON)
         addRow("STOP PRESS" to GameCommand.PRESSING_OFF, "DÉFENSIF" to GameCommand.PLAN_DEFENSIVE)
         addRow("ÉQUILIBRÉ" to GameCommand.PLAN_BALANCED, "OFFENSIF" to GameCommand.PLAN_ATTACKING)
-        addRow("TERMINER" to GameCommand.END_MATCH)
+        addRow("CHANGER JOUEUR" to GameCommand.SWITCH_PLAYER, "TERMINER" to GameCommand.END_MATCH)
         addView(panel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, dp(8), dp(8))
         })
