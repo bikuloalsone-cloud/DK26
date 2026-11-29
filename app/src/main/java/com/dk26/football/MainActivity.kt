@@ -2145,6 +2145,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         ballOwner = restartPlayer
         lastBallTouchTeam = side
+        goalkeeperPossessionSeconds = 0f
         ballPhysics.reset(restartPosition)
         aiKickCooldown = 0.65f
         cpuTackleCooldown = 0.65f
@@ -2221,6 +2222,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             BallVector3(kickoffPlayer.x, 0.42f, kickoffPlayer.z)
         ballPhysics.reset(BallVector3(0f, ballPhysics.config.radius, 0f))
         ballOwner = kickoffPlayer
+        goalkeeperPossessionSeconds = 0f
         kickoffPlayer.model.setAction(PlayerAction.FIRST_TOUCH)
 
         val blueControl = if (kickoffSide == TeamSide.BLUE) {
