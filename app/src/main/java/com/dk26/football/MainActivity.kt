@@ -704,7 +704,16 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             drawShadow(entry.matchPlayer.x, entry.matchPlayer.z, 0.30f, stretch)
         }
         val ballPositionForShadow = ballPhysics.position
-        drawShadow(ballPositionForShadow.x, ballPositionForShadow.z, 0.15f, 0.18f)
+        val shadowHeight = (ballPositionForShadow.y - ballPhysics.config.radius).coerceAtLeast(0f)
+        shadowColor[3] = (0.30f / (1f + shadowHeight * 0.72f)).coerceIn(0.08f, 0.30f)
+        val ballShadowScale = (1f + shadowHeight * 0.10f).coerceIn(1f, 1.32f)
+        drawShadow(
+            ballPositionForShadow.x,
+            ballPositionForShadow.z,
+            0.15f * ballShadowScale,
+            0.18f * ballShadowScale
+        )
+        shadowColor[3] = 0.30f
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
 
