@@ -40,6 +40,12 @@ object MatchTeamSetup {
         userRoster=owned.take(11); difficulty=level
         selectedFormation=formationSlots.keys.firstOrNull { it==formation } ?: "4-2-3-1"
     }
+    fun aiIntensity(): Float = when (difficulty) {
+        MatchSetup.Difficulty.EASY -> 0.82f
+        MatchSetup.Difficulty.NORMAL -> 1f
+        MatchSetup.Difficulty.HARD -> 1.12f
+        MatchSetup.Difficulty.LEGEND -> 1.25f
+    }
     fun createMatch()=listOf(createTeam(TeamSide.BLUE),createTeam(TeamSide.RED))
 
     private fun createTeam(side:TeamSide):MatchTeam {
