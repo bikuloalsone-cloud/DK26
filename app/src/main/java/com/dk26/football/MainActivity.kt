@@ -1301,7 +1301,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             val inShootingZone = ball.z < -25f && distanceToGoal < 28f
             val redPassingOptions = redPlayers.filter {
                 it.matchPlayer !== carrier &&
-                    it.matchPlayer.z < carrier.z - 3.0f
+                    it.matchPlayer.z < carrier.z - 3.0f &&
+                    isReceiverOnside(it.matchPlayer, TeamSide.RED, ball.z)
             }
             val receiver = redPassingOptions.minByOrNull { entry ->
                 val dx = entry.matchPlayer.x - carrier.x
@@ -1840,11 +1841,31 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         )
     }
 
+    private fun isReceiverOnside(
+        receiver: MatchPlayer,
+        attackingTeam: TeamSide,
+        ballZ: Float
+    ): Boolean {
+        val defendingTeam = if (attackingTeam == TeamSide.BLUE) TeamSide.RED else TeamSide.BLUE
+        val defendingLine = animatedPlayers
+            .filter { it.matchPlayer.team == defendingTeam }
+            .map { it.matchPlayer.z }
+        val direction = if (attackingTeam == TeamSide.BLUE) 1f else -1f
+        return !OffsideRules.isOffside(
+            attackerZ = receiver.z,
+            ballZ = ballZ,
+            defendingPlayerZ = defendingLine,
+            attackDirection = direction
+        )
+    }
+
     private fun createTeammatePassDirection(horizontalAim: Float, lead: Float): BallVector3 {
         val carrier = controlledPlayer ?: return createBallDirection(horizontalAim)
         val ball = ballPhysics.position
         val candidates = animatedPlayers.filter {
-            it.matchPlayer.team == TeamSide.BLUE && it.matchPlayer !== carrier
+            it.matchPlayer.team == TeamSide.BLUE &&
+                it.matchPlayer !== carrier &&
+                isReceiverOnside(it.matchPlayer, TeamSide.BLUE, ball.z)
         }
         val target = candidates.minByOrNull { entry ->
             val teammate = entry.matchPlayer
@@ -1909,6 +1930,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val receiver = if (carrier == null) null else animatedPlayers
             .filter { it.matchPlayer.team == TeamSide.BLUE && it.matchPlayer !== carrier }
             .filter { it.matchPlayer.z - ball.z > 2f }
+            .filter { isReceiverOnside(it.matchPlayer, TeamSide.BLUE, ball.z) }
             .minByOrNull {
                 val dx = it.matchPlayer.x - ball.x
                 val dz = it.matchPlayer.z - ball.z
