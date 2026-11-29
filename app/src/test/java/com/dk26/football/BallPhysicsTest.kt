@@ -51,6 +51,20 @@ class BallPhysicsTest {
     }
 
     @Test
+    fun leavingTheTouchlineEmitsAnOutOfBoundsEvent() {
+        val physics = BallPhysics()
+        physics.reset(BallVector3(33.5f, 0.11f, 0f))
+        physics.kick(BallVector3(1f, 0f, 0f), power = 0.45f, lift = 0f)
+
+        val events = physics.update(0.10f, goals = goalFrames())
+
+        assertTrue(
+            "Une sortie par la ligne de touche doit déclencher une remise en jeu",
+            events.any { it.type == BallEventType.OUT_OF_BOUNDS }
+        )
+    }
+
+    @Test
     fun shotOutsidePostsIsNotAGoal() {
         val physics = BallPhysics()
         physics.reset(BallVector3(4.2f, 1.0f, 52.35f))
