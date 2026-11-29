@@ -168,6 +168,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val colliderByPlayerId = HashMap<String, BallPlayerCollider>()
     private val playerHomePositions = HashMap<String, Pair<Float, Float>>()
     private var aiKickCooldown = 0f
+    private var tackleCooldown = 0f
 
     private var pitchLightCount = 0
     private var pitchDarkCount = 0
@@ -271,6 +272,38 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         currentControlledAction = null
         movementInputX = 0f
         movementInputY = 0f
+    }
+
+    /** Tentative de tacle : récupère le ballon si l'adversaire est réellement à portée. */
+    fun performTackle(slide: Boolean): Boolean {
+        if (tackleCooldown > 0f) return false
+        val controlled = controlledPlayer ?: return false
+        val opponent = animatedPlayers
+            .filter { it.matchPlayer.team == TeamSide.RED }
+            .minByOrNull {
+                val dx = it.matchPlayer.x - controlled.x
+                val dz = it.matchPlayer.z - controlled.z
+                dx * dx + dz * dz
+            } ?: return false
+        val playerDx = opponent.matchPlayer.x - controlled.x
+        val playerDz = opponent.matchPlayer.z - controlled.z
+        val playerDistance = kotlin.math.sqrt(playerDx * playerDx + playerDz * playerDz)
+        val ballDx = opponent.matchPlayer.x - ballPhysics.position.x
+        val ballDz = opponent.matchPlayer.z - ballPhysics.position.z
+        val ballDistance = kotlin.math.sqrt(ballDx * ballDx + ballDz * ballDz)
+        val reach = if (slide) 4.2f else 2.7f
+        val ballReach = if (slide) 3.2f else 2.0f
+        tackleCooldown = if (slide) 1.35f else 0.85f
+        if (playerDistance > reach || ballDistance > ballReach) return false
+        val clearance = BallVector3(
+            (-playerDx * 0.08f).coerceIn(-0.25f, 0.25f),
+            0f,
+            -1f
+        ).normalized()
+        ballPhysics.kick(clearance, if (slide) 0.48f else 0.36f, 0.025f)
+        controlled.model.setAction(PlayerAction.DEFEND)
+        opponent.matchPlayer.model.setAction(PlayerAction.TURN)
+        return true
     }
 
     // -------------------------------------------------
@@ -469,6 +502,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         colliderByPlayerId.clear()
         playerHomePositions.clear()
         aiKickCooldown = 0f
+        tackleCooldown = 0f
 
         controlledPlayer = null
         controlledCollider = null
@@ -631,6 +665,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val dt = deltaSeconds.coerceIn(0f, 0.05f)
         if (dt <= 0f) return
         aiKickCooldown = (aiKickCooldown - dt).coerceAtLeast(0f)
+        tackleCooldown = (tackleCooldown - dt).coerceAtLeast(0f)
 
         val ball = ballPhysics.position
         val redPlayers = animatedPlayers.filter { it.matchPlayer.team == TeamSide.RED }
