@@ -84,7 +84,7 @@ class GameActivity : Activity(), GameCommandListener {
         val owned = career.load().roster.mapNotNull { id ->
             if (id == DelPieroStarEvent.PLAYER_ID) DelPieroStarEvent.player else DK26MarketCatalog.find(id)?.toFootballPlayer()
         }
-        MatchTeamSetup.configure(owned, setup.difficulty, clubProfile.formation())
+        MatchTeamSetup.configure(owned, setup.difficulty, clubProfile.formation(), setup.awayTeam)
 
         val root = FrameLayout(this)
         renderer = DK26Renderer()
