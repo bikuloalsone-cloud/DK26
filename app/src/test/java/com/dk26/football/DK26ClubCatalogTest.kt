@@ -8,7 +8,7 @@ import org.junit.Test
 class DK26ClubCatalogTest {
     @Test
     fun everyHistoricalClubHasACompleteStartingElevenAndVisualIdentity() {
-        assertTrue("Le catalogue doit déjà contenir plusieurs clubs historiques", DK26ClubCatalog.clubs.size >= 16)
+        assertTrue("Le catalogue doit déjà contenir plusieurs clubs historiques", DK26ClubCatalog.clubs.size >= 36)
         DK26ClubCatalog.clubs.forEach { club ->
             assertEquals(11, club.startingEleven.size)
             assertEquals(11, club.startingEleven.distinct().size)
