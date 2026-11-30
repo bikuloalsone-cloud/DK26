@@ -40,6 +40,11 @@ class MatchFormationTest {
         assertEquals(99, messi.overallRating)
         assertTrue(messi.playStyles.contains(PlayStyle.TECHNICAL_DRIBBLING))
         assertEquals("FC Barcelona", messi.club)
+        val rgb = DK26ClubCatalog.find("barcelona")!!.primaryRgb
+        val kit = opponent.players.first().shirtColor
+        assertEquals(((rgb shr 16) and 0xFF) / 255f, kit[0], 0.001f)
+        assertEquals(((rgb shr 8) and 0xFF) / 255f, kit[1], 0.001f)
+        assertEquals((rgb and 0xFF) / 255f, kit[2], 0.001f)
     }
 
 }
