@@ -56,10 +56,28 @@ data class MarketOffer(
             standingTackle = stat(defending), slidingTackle = stat(defending - 1),
             heading = stat(if (position == PlayerPosition.STRIKER || position == PlayerPosition.CENTRE_BACK) overall else overall - 8)
         )
+        // Chaque légende reçoit une morphologie procédurale distincte, stable entre les matchs.
+        // Ces visages sont des créations stylisées DK26, pas des reproductions biométriques.
+        val faceSeed = id.hashCode().ushr(1)
         val appearance = PlayerAppearance(
-            skinTone = (id.hashCode().ushr(1) % 6), heightCm = if (position == PlayerPosition.CENTRE_BACK) 186 else 180,
-            weightKg = 76, headShape = 1, faceWidth = 1f, jawWidth = 1f, noseSize = 1f,
-            eyeShape = 1, eyeColor = 0, hairStyle = 2, hairColor = 1, facialHair = 0, bodyType = 1
+            skinTone = faceSeed % 6,
+            heightCm = when (position) {
+                PlayerPosition.GOALKEEPER -> 188 + faceSeed % 7
+                PlayerPosition.CENTRE_BACK -> 184 + faceSeed % 9
+                PlayerPosition.STRIKER -> 178 + faceSeed % 12
+                else -> 172 + faceSeed % 14
+            },
+            weightKg = 68 + faceSeed % 19,
+            headShape = faceSeed % 5,
+            faceWidth = 0.88f + (faceSeed % 7) * 0.04f,
+            jawWidth = 0.86f + ((faceSeed / 7) % 8) * 0.04f,
+            noseSize = 0.84f + ((faceSeed / 13) % 8) * 0.045f,
+            eyeShape = (faceSeed / 17) % 5,
+            eyeColor = (faceSeed / 23) % 5,
+            hairStyle = (faceSeed / 29) % 5,
+            hairColor = (faceSeed / 31) % 6,
+            facialHair = (faceSeed / 37) % 4,
+            bodyType = (faceSeed / 41) % 3
         )
         return FootballPlayer(
             id = id, firstName = firstName, lastName = lastName, nationality = country,
