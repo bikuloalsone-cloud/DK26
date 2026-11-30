@@ -36,7 +36,7 @@ class MainMenuActivity : Activity() {
         progress = CareerProgress(this)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(backgroundColor)
+            setBackgroundResource(R.drawable.dk26_stadium_night)
             overScrollMode = View.OVER_SCROLL_NEVER
         }
         content = LinearLayout(this).apply {
