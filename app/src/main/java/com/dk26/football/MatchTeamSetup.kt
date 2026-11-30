@@ -90,6 +90,8 @@ object MatchTeamSetup {
         MatchSetup.Difficulty.LEGEND -> 1.25f
     }
     fun currentFormation(): String = selectedFormation
+    fun selectedOpponentStartingEleven(): List<String> = DK26ClubCatalog.clubs
+        .firstOrNull { it.name.equals(selectedOpponentName, ignoreCase = true) }?.startingEleven.orEmpty()
     fun createMatch()=listOf(createTeam(TeamSide.BLUE),createTeam(TeamSide.RED))
 
     private fun createTeam(side:TeamSide):MatchTeam {
@@ -98,7 +100,8 @@ object MatchTeamSetup {
         val available=if(side==TeamSide.BLUE)userRoster.toMutableList() else mutableListOf()
         val players=formationSlots[selectedFormation]!!.mapIndexed { index,slot ->
             val owned=if(side==TeamSide.BLUE) available.filter { it.position==slot.position||slot.position in it.alternativePositions }.maxByOrNull { it.overallRating }?.also { available.remove(it) } else null
-            val player=owned?:createPlayer("${side.name.lowercase()}-${slot.number}-${if(side==TeamSide.RED)Random.nextInt(1_000_000) else 0}",slot.number,slot.position,name,index,side==TeamSide.RED)
+            val historicalName = if (side == TeamSide.RED) selectedOpponentStartingEleven().getOrNull(index) else null
+            val player=owned?:createPlayer("${side.name.lowercase()}-${slot.number}-${if(side==TeamSide.RED)Random.nextInt(1_000_000) else 0}",slot.number,slot.position,name,index,side==TeamSide.RED,historicalName)
             val direction=if(side==TeamSide.BLUE)1f else -1f
             MatchPlayer(player,side,slot.x,slot.z*direction,color.copyOf(),Player3DModel.create(player,color))
         }
@@ -106,7 +109,7 @@ object MatchTeamSetup {
     }
     private fun opponentName() = selectedOpponentName ?: DK26ClubCatalog.randomClub().name
 
-    private fun createPlayer(id:String,number:Int,pos:PlayerPosition,team:String,index:Int,opponent:Boolean):FootballPlayer {
+    private fun createPlayer(id:String,number:Int,pos:PlayerPosition,team:String,index:Int,opponent:Boolean,historicalName:String?=null):FootballPlayer {
         val floor=when(difficulty){MatchSetup.Difficulty.EASY->64;MatchSetup.Difficulty.NORMAL->72;MatchSetup.Difficulty.HARD->82;MatchSetup.Difficulty.LEGEND->90}
         val rating=(floor+Random.nextInt(if(opponent) 0 else 8,if(opponent) 9 else 16)).coerceAtMost(98)
         fun s(v:Int)=v.coerceIn(1,99)
@@ -116,6 +119,10 @@ object MatchTeamSetup {
         val attrs=PlayerAttributes(s(if(wide)rating+2 else rating-6),s(if(wide)rating+2 else rating-5),s(if(pos==PlayerPosition.STRIKER)rating+1 else rating-8),s(rating),s(rating-3),s(rating),s(rating-2),s(rating-4),s(rating-1),s(rating-5),s(if(wide)rating+1 else rating-3),s(rating-1),s(rating-2),s(rating-2),s(rating),s(rating-3),s(if(def)rating else rating-8),s(rating-2),s(rating-4),s(if(def)rating+1 else rating-14),s(if(def)rating else rating-12),s(if(def)rating else rating-15),s(if(def)rating-2 else rating-17),s(if(pos==PlayerPosition.STRIKER||pos==PlayerPosition.CENTRE_BACK)rating else rating-8))
         val appearance=PlayerAppearance(index%6,if(gk||pos==PlayerPosition.CENTRE_BACK)187 else 180,76,index%4,1f,1f,1f,index%3,0,index%8,index%5,index%4,1)
         val styles=when {gk->setOf(PlayStyle.REFLEX_SAVES,PlayStyle.RUSH_OUT);def->setOf(PlayStyle.INTERCEPTOR,PlayStyle.POWER_TACKLE,PlayStyle.AERIAL_THREAT);wide->setOf(PlayStyle.SPEED_BURST,PlayStyle.TECHNICAL_DRIBBLING,PlayStyle.FINESSE_SHOT);pos==PlayerPosition.STRIKER->setOf(PlayStyle.POWER_SHOT,PlayStyle.AERIAL_THREAT);else->setOf(PlayStyle.THROUGH_PASS,PlayStyle.LONG_PASS,PlayStyle.QUICK_CONTROL)}
-        return FootballPlayer(id,"Joueur",number.toString(),"DK26",2000,team,number,pos,emptyList(),if(number%2==0)PreferredFoot.RIGHT else PreferredFoot.LEFT,rating,(rating+5).coerceAtMost(99),3,if(wide)4 else 3,3,3,appearance,attrs,if(gk)GoalkeeperAttributes(rating,rating-2,rating-4,rating,rating-1,rating-8) else null,styles)
+        val nameParts = historicalName?.trim()?.split(Regex("\\s+")).orEmpty()
+        val firstName = nameParts.firstOrNull().orEmpty().ifBlank { "Joueur" }
+        val lastName = nameParts.drop(1).joinToString(" ")
+        val nationality = DK26ClubCatalog.clubs.firstOrNull { it.name.equals(team, true) }?.country ?: "DK26"
+        return FootballPlayer(id,firstName,lastName,nationality,2000,team,number,pos,emptyList(),if(number%2==0)PreferredFoot.RIGHT else PreferredFoot.LEFT,rating,(rating+5).coerceAtMost(99),3,if(wide)4 else 3,3,3,appearance,attrs,if(gk)GoalkeeperAttributes(rating,rating-2,rating-4,rating,rating-1,rating-8) else null,styles)
     }
 }
