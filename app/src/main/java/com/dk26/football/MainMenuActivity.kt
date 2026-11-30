@@ -167,7 +167,7 @@ class MainMenuActivity : Activity() {
             MatchSetup.Mode.TRAINING -> "Entraînement"
             MatchSetup.Mode.CAREER -> OfflineCompetition.nextOpponent(s.played, s.clubName)
             MatchSetup.Mode.TOURNAMENT -> OfflineCompetition.nextOpponent(s.played / 2, s.clubName)
-            else -> "Défi ${difficulty.name}"
+            else -> DK26ClubCatalog.randomClub().name
         }
         startActivity(
             Intent(this, GameActivity::class.java)
