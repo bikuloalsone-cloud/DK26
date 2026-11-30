@@ -30,4 +30,16 @@ class MatchFormationTest {
         assertTrue(eleven.contains("Messi"))
     }
 
+    @Test
+    fun historicalLineupUsesExistingRatedLegendCardsWhenAvailable() {
+        MatchTeamSetup.configure(emptyList(), MatchSetup.Difficulty.NORMAL, "4-3-3", "FC Barcelona", "DK UNITED")
+        val opponent = MatchTeamSetup.createMatch().last()
+        val messi = opponent.players.first { it.player.fullName.contains("Messi", ignoreCase = true) }.player
+
+        assertEquals("FC Barcelona", opponent.name)
+        assertEquals(99, messi.overallRating)
+        assertTrue(messi.playStyles.contains(PlayStyle.TECHNICAL_DRIBBLING))
+        assertEquals("FC Barcelona", messi.club)
+    }
+
 }
