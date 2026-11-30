@@ -37,6 +37,7 @@ class GameActivity : Activity(), GameCommandListener {
     private lateinit var career: CareerProgress
     private lateinit var economy: PackEconomy
     private lateinit var clubProfile: ClubProfile
+    private lateinit var audio: DK26AudioEngine
     private val handler = Handler(Looper.getMainLooper())
     private var seconds = 0L
     private var lastTick = 0L
@@ -80,6 +81,7 @@ class GameActivity : Activity(), GameCommandListener {
         career = CareerProgress(this)
         economy = PackEconomy(this)
         clubProfile = ClubProfile(this)
+        audio = DK26AudioEngine(this)
 
         val owned = career.load().roster.mapNotNull { id ->
             if (id == DelPieroStarEvent.PLAYER_ID) DelPieroStarEvent.player else DK26MarketCatalog.find(id)?.toFootballPlayer()
@@ -110,6 +112,7 @@ class GameActivity : Activity(), GameCommandListener {
         renderer.onGoal = { event ->
             handler.post {
                 if (isFinishing || resultRecorded) return@post
+                audio.playGoal()
                 if (event.position.z > 0f) homeGoals++ else awayGoals++
                 updateScore("BUT !")
             }
@@ -261,6 +264,7 @@ class GameActivity : Activity(), GameCommandListener {
     }
 
     private fun kick(label: String, action: SkillAction, run: () -> Unit) {
+        audio.playKick()
         gameView.queueEvent { run() }
         show(label + " • " + action.name)
     }
@@ -280,6 +284,8 @@ class GameActivity : Activity(), GameCommandListener {
         val drew = homeGoals == awayGoals
         val tokens = economy.awardMatchGems(setup.difficulty)
         val reward = if (won) 100 else if (drew) 50 else 25
+        audio.playWhistle()
+        audio.pauseAmbient()
         AlertDialog.Builder(this)
             .setTitle(if (won) "VICTOIRE DK26 !" else if (drew) "MATCH NUL" else "FIN DU MATCH")
             .setMessage("${setup.homeTeam}  $homeGoals — $awayGoals  ${setup.awayTeam}\n\nRécompenses : +$reward pièces et +$tokens tokens (difficulté ${setup.difficulty.name}).\nFormation : ${clubProfile.formation()} • Plan : ${clubProfile.mentality()}")
@@ -304,6 +310,7 @@ class GameActivity : Activity(), GameCommandListener {
     override fun onResume() {
         super.onResume()
         if (::gameView.isInitialized) gameView.onResume()
+        if (::audio.isInitialized && !resultRecorded) audio.startAmbient()
         if (::clockText.isInitialized && !resultRecorded) {
             lastTick = SystemClock.elapsedRealtime(); handler.removeCallbacks(tick); handler.post(tick)
         }
@@ -312,8 +319,13 @@ class GameActivity : Activity(), GameCommandListener {
     override fun onPause() {
         handler.removeCallbacks(tick); lastTick = 0L
         if (::gameView.isInitialized) gameView.onPause()
+        if (::audio.isInitialized) audio.pauseAmbient()
         super.onPause()
     }
 
-    override fun onDestroy() { handler.removeCallbacks(tick); super.onDestroy() }
+    override fun onDestroy() {
+        handler.removeCallbacks(tick)
+        if (::audio.isInitialized) audio.release()
+        super.onDestroy()
+    }
 }
