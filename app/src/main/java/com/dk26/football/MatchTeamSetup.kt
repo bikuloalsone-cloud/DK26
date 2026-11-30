@@ -96,7 +96,17 @@ object MatchTeamSetup {
 
     private fun createTeam(side:TeamSide):MatchTeam {
         val name=if(side==TeamSide.BLUE)"DK UNITED" else opponentName()
-        val color=if(side==TeamSide.BLUE)blue else red
+        val opponentClub = if (side == TeamSide.RED) DK26ClubCatalog.clubs.firstOrNull {
+            it.name.equals(name, ignoreCase = true)
+        } else null
+        val color = if (side == TeamSide.BLUE) blue else opponentClub?.primaryRgb?.let { rgb ->
+            floatArrayOf(
+                ((rgb shr 16) and 0xFF) / 255f,
+                ((rgb shr 8) and 0xFF) / 255f,
+                (rgb and 0xFF) / 255f,
+                1f
+            )
+        } ?: red
         val available=if(side==TeamSide.BLUE)userRoster.toMutableList() else mutableListOf()
         val players=formationSlots[selectedFormation]!!.mapIndexed { index,slot ->
             val owned=if(side==TeamSide.BLUE) available.filter { it.position==slot.position||slot.position in it.alternativePositions }.maxByOrNull { it.overallRating }?.also { available.remove(it) } else null
