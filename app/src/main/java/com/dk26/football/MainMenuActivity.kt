@@ -254,7 +254,7 @@ class MainMenuActivity : Activity() {
         setMargins(0, dp(4), 0, dp(4))
     }
 
-    private fun tileParams() = LinearLayout.LayoutParams(0, -1, 1f).apply {
+    private fun tileParams() = LinearLayout.LayoutParams(0, -2, 1f).apply {
         setMargins(dp(4), dp(3), dp(4), dp(3))
     }
 
