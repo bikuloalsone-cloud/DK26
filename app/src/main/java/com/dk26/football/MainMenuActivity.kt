@@ -152,7 +152,12 @@ class MainMenuActivity : Activity() {
                     android.app.AlertDialog.Builder(this@MainMenuActivity)
                         .setTitle("Choisir la difficulté")
                         .setItems(levels) { dialog, which ->
-                            launchMode(mode, MatchSetup.Difficulty.values()[which])
+                            val difficulty = MatchSetup.Difficulty.values()[which]
+                            if (mode == MatchSetup.Mode.QUICK_MATCH) {
+                                showOpponentPicker(difficulty)
+                            } else {
+                                launchMode(mode, difficulty)
+                            }
                             dialog.dismiss()
                         }
                         .setNegativeButton("ANNULER", null)
@@ -161,13 +166,30 @@ class MainMenuActivity : Activity() {
             }
         }
 
-    private fun launchMode(mode: MatchSetup.Mode, difficulty: MatchSetup.Difficulty) {
+    private fun showOpponentPicker(difficulty: MatchSetup.Difficulty) {
+        val clubs = DK26ClubCatalog.clubs.sortedBy { it.name }
+        val labels = clubs.map { "${it.name} • ${it.country} • ${it.league}" }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("CHOISIR LE CLUB ADVERSE")
+            .setItems(labels) { _, which ->
+                launchMode(MatchSetup.Mode.QUICK_MATCH, difficulty, clubs[which].id)
+            }
+            .setNegativeButton("ANNULER", null)
+            .show()
+    }
+
+    private fun launchMode(
+        mode: MatchSetup.Mode,
+        difficulty: MatchSetup.Difficulty,
+        opponentClubId: String? = null
+    ) {
         val s = progress.load()
+        val selectedClub = opponentClubId?.let { DK26ClubCatalog.find(it) }
         val away = when (mode) {
             MatchSetup.Mode.TRAINING -> "Entraînement"
             MatchSetup.Mode.CAREER -> OfflineCompetition.nextOpponent(s.played, s.clubName)
             MatchSetup.Mode.TOURNAMENT -> OfflineCompetition.nextOpponent(s.played / 2, s.clubName)
-            else -> DK26ClubCatalog.randomClub().name
+            else -> selectedClub?.name ?: DK26ClubCatalog.randomClub().name
         }
         startActivity(
             Intent(this, GameActivity::class.java)
