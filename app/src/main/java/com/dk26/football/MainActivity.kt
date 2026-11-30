@@ -1422,11 +1422,24 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
                 moveCpu(entry, keeperX, keeperZ, if (diving) 8.2f else 4.8f)
                 if (ballOwner === player) player.model.setAction(PlayerAction.GOALKEEPER_CATCH)
             } else if (entry === nearestRed && ballOwner === player) {
-                // Le porteur rouge conduit le ballon vers le but bleu au lieu de rester sur place.
+                // Le porteur rouge conduit le ballon et cherche une sortie latérale
+                // lorsque le défenseur se rapproche, au lieu de foncer tout droit.
+                val defender = nearestBlueDefender?.matchPlayer
+                val defenderDistance = defender?.let {
+                    val dx = it.x - player.x
+                    val dz = it.z - player.z
+                    sqrt(dx * dx + dz * dz)
+                } ?: 12f
+                val dribbling = player.player.attributes.dribbling.coerceIn(1, 99) / 99f
+                val escapeSide = if (defender != null && defender.x >= player.x) -1f else 1f
+                val pressureRatio = ((6.5f - defenderDistance) / 6.5f).coerceIn(0f, 1f)
+                val escapeOffset = pressureRatio * (1.0f + dribbling * 2.4f)
                 val forwardLane = (player.x * 0.18f).coerceIn(-2.8f, 2.8f)
-                val targetX = (player.x - forwardLane * 0.10f).coerceIn(-27f, 27f)
+                val targetX = (player.x + escapeSide * escapeOffset - forwardLane * 0.10f)
+                    .coerceIn(-27f, 27f)
                 val targetZ = (player.z - 14f).coerceAtLeast(-48f)
-                moveCpu(entry, targetX, targetZ, 5.1f)
+                val carrySpeed = 4.9f + dribbling * 0.55f
+                moveCpu(entry, targetX, targetZ, carrySpeed)
             } else if (entry === nearestRed) {
                 // Sans possession, l'attaquant reste derrière le ballon pour le presser.
                 moveCpu(entry, ball.x, ball.z + 0.8f, 5.4f)
