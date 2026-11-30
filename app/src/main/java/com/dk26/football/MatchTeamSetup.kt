@@ -102,7 +102,7 @@ object MatchTeamSetup {
         }
         return MatchTeam(name,side,players)
     }
-    private fun opponentName()=listOf("Iron Wolves","Royal City","Red Falcons","North Stars","Coastal FC","Black Vipers","Storm Eleven","Elite United").random()
+    private fun opponentName() = DK26ClubCatalog.randomClub().name
 
     private fun createPlayer(id:String,number:Int,pos:PlayerPosition,team:String,index:Int,opponent:Boolean):FootballPlayer {
         val floor=when(difficulty){MatchSetup.Difficulty.EASY->64;MatchSetup.Difficulty.NORMAL->72;MatchSetup.Difficulty.HARD->82;MatchSetup.Difficulty.LEGEND->90}
