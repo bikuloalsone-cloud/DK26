@@ -73,9 +73,11 @@ object MatchTeamSetup {
     @Volatile private var userRoster:List<FootballPlayer> = emptyList()
     @Volatile private var difficulty=MatchSetup.Difficulty.NORMAL
     @Volatile private var selectedFormation="4-2-3-1"
-    fun configure(owned:List<FootballPlayer>,level:MatchSetup.Difficulty,formation:String="4-2-3-1") {
+    @Volatile private var selectedOpponentName: String? = null
+    fun configure(owned:List<FootballPlayer>,level:MatchSetup.Difficulty,formation:String="4-2-3-1",opponentName:String?=null) {
         userRoster=owned.take(11); difficulty=level
         selectedFormation=formationSlots.keys.firstOrNull { it==formation } ?: "4-2-3-1"
+        selectedOpponentName=opponentName?.trim()?.takeIf { it.isNotEmpty() }
     }
     /** Données immuables utilisées par les tests de formation et l'écran tactique. */
     fun formationShirtNumbers(): Map<String, List<Int>> =
@@ -102,7 +104,7 @@ object MatchTeamSetup {
         }
         return MatchTeam(name,side,players)
     }
-    private fun opponentName() = DK26ClubCatalog.randomClub().name
+    private fun opponentName() = selectedOpponentName ?: DK26ClubCatalog.randomClub().name
 
     private fun createPlayer(id:String,number:Int,pos:PlayerPosition,team:String,index:Int,opponent:Boolean):FootballPlayer {
         val floor=when(difficulty){MatchSetup.Difficulty.EASY->64;MatchSetup.Difficulty.NORMAL->72;MatchSetup.Difficulty.HARD->82;MatchSetup.Difficulty.LEGEND->90}
