@@ -113,13 +113,37 @@ object MatchTeamSetup {
         val players=formationSlots[selectedFormation]!!.mapIndexed { index,slot ->
             val owned=if(side==TeamSide.BLUE) available.filter { it.position==slot.position||slot.position in it.alternativePositions }.maxByOrNull { it.overallRating }?.also { available.remove(it) } else null
             val historicalName = if (side == TeamSide.RED) selectedOpponentStartingEleven().getOrNull(index) else null
-            val player=owned?:createPlayer("${side.name.lowercase()}-${slot.number}-${if(side==TeamSide.RED)Random.nextInt(1_000_000) else 0}",slot.number,slot.position,name,index,side==TeamSide.RED,historicalName)
+            val playerId = "${side.name.lowercase()}-${slot.number}-${if(side==TeamSide.RED)Random.nextInt(1_000_000) else 0}"
+            val historicalPlayer = if (side == TeamSide.RED) historicalOfferPlayer(historicalName, playerId, name, slot.number, slot.position) else null
+            val player=owned?:historicalPlayer?:createPlayer(playerId,slot.number,slot.position,name,index,side==TeamSide.RED,historicalName)
             val direction=if(side==TeamSide.BLUE)1f else -1f
             MatchPlayer(player,side,slot.x,slot.z*direction,color.copyOf(),Player3DModel.create(player,color))
         }
         return MatchTeam(name,side,players)
     }
     private fun opponentName() = selectedOpponentName ?: DK26ClubCatalog.randomClub().name
+
+    /** Reuse les cartes de légendes déjà notées dans le jeu quand un nom du XI correspond exactement. */
+    private fun historicalOfferPlayer(
+        historicalName: String?,
+        id: String,
+        team: String,
+        number: Int,
+        position: PlayerPosition
+    ): FootballPlayer? {
+        val query = historicalName?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val offer = DK26MarketCatalog.offers.firstOrNull {
+            it.fullName.equals(query, ignoreCase = true) ||
+                it.firstName.equals(query, ignoreCase = true) ||
+                (it.lastName.isNotBlank() && it.lastName.equals(query, ignoreCase = true))
+        } ?: return null
+        return offer.toFootballPlayer().copy(
+            id = id,
+            club = team,
+            shirtNumber = number,
+            position = position
+        )
+    }
 
     private fun createPlayer(id:String,number:Int,pos:PlayerPosition,team:String,index:Int,opponent:Boolean,historicalName:String?=null):FootballPlayer {
         val floor=when(difficulty){MatchSetup.Difficulty.EASY->64;MatchSetup.Difficulty.NORMAL->72;MatchSetup.Difficulty.HARD->82;MatchSetup.Difficulty.LEGEND->90}
