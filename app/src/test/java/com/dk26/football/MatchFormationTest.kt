@@ -47,4 +47,15 @@ class MatchFormationTest {
         assertEquals((rgb and 0xFF) / 255f, kit[2], 0.001f)
     }
 
+    @Test
+    fun realMadridLineupUsesCristianoRonaldoLegendCard() {
+        MatchTeamSetup.configure(emptyList(), MatchSetup.Difficulty.LEGEND, "4-3-3", "Real Madrid", "DK UNITED")
+        val opponent = MatchTeamSetup.createMatch().last()
+        val cristiano = opponent.players.first { it.player.fullName.contains("Cristiano", ignoreCase = true) }.player
+
+        assertEquals(98, cristiano.overallRating)
+        assertTrue(cristiano.playStyles.contains(PlayStyle.POWER_SHOT))
+        assertEquals("Real Madrid", cristiano.club)
+    }
+
 }
