@@ -22,4 +22,12 @@ class MatchFormationTest {
         val names = MatchTeamSetup.formationShirtNumbers().keys
         assertTrue(names.containsAll(ClubProfile.FORMATIONS))
     }
+    @Test
+    fun selectedHistoricalOpponentProvidesItsStartingEleven() {
+        MatchTeamSetup.configure(emptyList(), MatchSetup.Difficulty.NORMAL, "4-3-3", "FC Barcelona")
+        val eleven = MatchTeamSetup.selectedOpponentStartingEleven()
+        assertEquals(11, eleven.size)
+        assertTrue(eleven.contains("Messi"))
+    }
+
 }
