@@ -13,6 +13,7 @@ enum class PlayerAction {
     JUMP,
     TURN,
     DRIBBLE,
+    AGILE_DRIBBLE,
     SHOOT,
     DEFEND,
     STEP_OVER,
@@ -117,6 +118,7 @@ class PlayerAnimationController {
             PlayerAction.JUMP -> 4f
             PlayerAction.TURN -> 6f
             PlayerAction.DRIBBLE -> 8.8f
+            PlayerAction.AGILE_DRIBBLE -> 12.4f
             PlayerAction.SHOOT -> 5f
             PlayerAction.DEFEND -> 3.8f
             PlayerAction.STEP_OVER -> 9.5f
@@ -250,6 +252,19 @@ class PlayerAnimationController {
                     doubleWave * 0.04f
 
                 jumpHeight = abs(wave) * 0.018f
+            }
+
+            PlayerAction.AGILE_DRIBBLE -> {
+                // Conduite courte : petits appuis rapides, centre de gravité bas,
+                // bras ouverts et corrections fréquentes pour protéger le ballon.
+                leftLeg = wave * 0.38f + doubleWave * 0.12f
+                rightLeg = oppositeWave * 0.38f - doubleWave * 0.12f
+                leftArm = -0.38f + oppositeWave * 0.10f
+                rightArm = 0.38f + wave * 0.10f
+                torsoLean = 0.17f
+                torsoTurn = turnDirection * 0.22f + doubleWave * 0.075f
+                jumpHeight = abs(wave) * 0.010f
+                bodyShiftX = turnDirection * 0.035f
             }
 
             PlayerAction.SHOOT -> {
