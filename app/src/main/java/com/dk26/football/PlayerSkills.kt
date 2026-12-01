@@ -113,10 +113,17 @@ object PlayerSkills {
     ): SkillEffect {
         val style = playStyleFor(action)
         val hasPlayStyle = style != null && style in profile.playStyles
+        val hasAgileDribbling = action == SkillAction.TECHNICAL_DRIBBLE &&
+            PlayStyle.AGILE_DRIBBLING in profile.playStyles
 
-        // Chaque PlayStyle renforce son geste de prédilection, au lieu d'appliquer
-        // un bonus identique à toutes les actions.
-        fun bonus(value: Float): Float = if (hasPlayStyle) value else 1f
+        // Le dribble agile et le dribble technique ont des effets distincts :
+        // l'un resserre les touches et accélère les changements d'appui,
+        // l'autre favorise la conduite contrôlée et les grands changements de direction.
+        fun bonus(value: Float): Float = when {
+            hasAgileDribbling -> 1.28f
+            hasPlayStyle -> value
+            else -> 1f
+        }
 
         return when (action) {
             SkillAction.FINESSE_SHOT -> SkillEffect(
