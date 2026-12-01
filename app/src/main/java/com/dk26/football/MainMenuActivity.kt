@@ -90,6 +90,9 @@ class MainMenuActivity : Activity() {
         )
 
         addSection("TON UNIVERS DK26")
+        addActionRow("CHOISIR MON CLUB", "Sélectionner un club historique et son équipe de départ") {
+            showHomeClubPicker()
+        }
         addActionRow("CENTRE DE CLUB", "Formations • tactiques • infrastructures") {
             startActivity(Intent(this, ClubHubActivity::class.java))
         }
@@ -165,6 +168,19 @@ class MainMenuActivity : Activity() {
                 }
             }
         }
+
+    private fun showHomeClubPicker() {
+        val clubs = DK26ClubCatalog.clubs.sortedBy { it.name }
+        val labels = clubs.map { "${it.name} • ${it.country} • ${it.league}" }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("CHOISIR TON CLUB")
+            .setItems(labels) { _, which ->
+                progress.renameClub(clubs[which].name)
+                refreshStats()
+            }
+            .setNegativeButton("ANNULER", null)
+            .show()
+    }
 
     private fun showOpponentPicker(difficulty: MatchSetup.Difficulty) {
         val clubs = DK26ClubCatalog.clubs.sortedBy { it.name }
