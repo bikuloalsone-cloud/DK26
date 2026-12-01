@@ -128,7 +128,7 @@ object DK26MarketCatalog {
         offer("legend_iniesta", "Andrés", "Iniesta", "2000–10", "Espagne", PlayerPosition.CENTRAL_MIDFIELDER, 95, PlayStyle.TECHNICAL_DRIBBLING, PlayStyle.AGILE_DRIBBLING, PlayStyle.QUICK_CONTROL, PlayStyle.THROUGH_PASS),
         offer("legend_casillas", "Iker", "Casillas", "2000–10", "Espagne", PlayerPosition.GOALKEEPER, 93, PlayStyle.REFLEX_SAVES, PlayStyle.RUSH_OUT),
         offer("legend_cristiano", "Cristiano", "Ronaldo", "2000–20", "Portugal", PlayerPosition.LEFT_WINGER, 98, PlayStyle.SPEED_BURST, PlayStyle.POWER_SHOT, PlayStyle.AERIAL_THREAT, PlayStyle.QUICK_CONTROL),
-        offer("legend_messi", "Lionel", "Messi", "2000–20", "Argentine", PlayerPosition.RIGHT_WINGER, 99, PlayStyle.FINESSE_SHOT, PlayStyle.TECHNICAL_DRIBBLING, PlayStyle.QUICK_CONTROL, PlayStyle.THROUGH_PASS, foot = PreferredFoot.LEFT),
+        offer("legend_messi", "Lionel", "Messi", "2000–20", "Argentine", PlayerPosition.RIGHT_WINGER, 99, PlayStyle.FINESSE_SHOT, PlayStyle.TECHNICAL_DRIBBLING, PlayStyle.AGILE_DRIBBLING, PlayStyle.QUICK_CONTROL, PlayStyle.THROUGH_PASS, foot = PreferredFoot.LEFT),
         offer("legend_modric", "Luka", "Modrić", "2010–20", "Croatie", PlayerPosition.CENTRAL_MIDFIELDER, 94, PlayStyle.LONG_PASS, PlayStyle.TECHNICAL_DRIBBLING),
         offer("legend_neymar", "Neymar", "Jr", "2010–20", "Brésil", PlayerPosition.LEFT_WINGER, 95, PlayStyle.TECHNICAL_DRIBBLING, PlayStyle.QUICK_CONTROL, PlayStyle.FINESSE_SHOT),
         offer("legend_salah", "Mohamed", "Salah", "2010–20", "Égypte", PlayerPosition.RIGHT_WINGER, 94, PlayStyle.SPEED_BURST, PlayStyle.FINESSE_SHOT, foot = PreferredFoot.LEFT),
