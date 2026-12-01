@@ -93,7 +93,7 @@ class MainMenuActivity : Activity() {
         addActionRow("CENTRE DE CLUB", "Formations • tactiques • infrastructures") {
             startActivity(Intent(this, ClubHubActivity::class.java))
         }
-        addActionRow("ATLAS DES CLUBS", "16 grands clubs • couleurs • stades • XI historiques") {
+        addActionRow("ATLAS DES CLUBS", "36 clubs historiques • couleurs • stades • XI historiques") {
             startActivity(Intent(this, ClubCatalogActivity::class.java))
         }
         addActionRow("MARCHÉ DES TRANSFERTS", "30 légendes historiques • 1 000 jeunes prospects fictifs") {
