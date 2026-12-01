@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
-    <application android:allowBackup="false" android:label="DK 26" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hardwareAccelerated="true" android:supportsRtl="true">
+    <application android:allowBackup="false" android:label="DK26" android:icon="@drawable/dk26_launcher_icon" android:roundIcon="@drawable/dk26_launcher_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:hardwareAccelerated="true" android:supportsRtl="true">
         <activity android:name=".ClubCatalogActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".ClubHubActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".GameActivity" android:screenOrientation="landscape" android:exported="false" />
@@ -10,6 +10,7 @@
         <activity android:name=".PackShopActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".PlayerDevelopmentActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".DelPieroEventActivity" android:screenOrientation="landscape" android:exported="false" />
-        <activity android:name=".MainMenuActivity" android:screenOrientation="landscape" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
+        <activity android:name=".MainMenuActivity" android:screenOrientation="landscape" android:exported="false" />
+        <activity android:name=".SplashActivity" android:screenOrientation="landscape" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
     </application>
 </manifest>
