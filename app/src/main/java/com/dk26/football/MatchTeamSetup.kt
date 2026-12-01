@@ -94,27 +94,34 @@ object MatchTeamSetup {
     fun currentFormation(): String = selectedFormation
     fun selectedOpponentStartingEleven(): List<String> = DK26ClubCatalog.clubs
         .firstOrNull { it.name.equals(selectedOpponentName, ignoreCase = true) }?.startingEleven.orEmpty()
+    fun selectedHomeStartingEleven(): List<String> = DK26ClubCatalog.clubs
+        .firstOrNull { it.name.equals(selectedHomeTeamName, ignoreCase = true) }?.startingEleven.orEmpty()
     fun createMatch()=listOf(createTeam(TeamSide.BLUE),createTeam(TeamSide.RED))
 
     private fun createTeam(side:TeamSide):MatchTeam {
         val name=if(side==TeamSide.BLUE)selectedHomeTeamName else opponentName()
-        val opponentClub = if (side == TeamSide.RED) DK26ClubCatalog.clubs.firstOrNull {
+        val teamClub = DK26ClubCatalog.clubs.firstOrNull {
             it.name.equals(name, ignoreCase = true)
-        } else null
-        val color = if (side == TeamSide.BLUE) blue else opponentClub?.primaryRgb?.let { rgb ->
+        }
+        val fallbackColor = if (side == TeamSide.BLUE) blue else red
+        val color = teamClub?.primaryRgb?.let { rgb ->
             floatArrayOf(
                 ((rgb shr 16) and 0xFF) / 255f,
                 ((rgb shr 8) and 0xFF) / 255f,
                 (rgb and 0xFF) / 255f,
                 1f
             )
-        } ?: red
+        } ?: fallbackColor
         val available=if(side==TeamSide.BLUE)userRoster.toMutableList() else mutableListOf()
         val players=formationSlots[selectedFormation]!!.mapIndexed { index,slot ->
             val owned=if(side==TeamSide.BLUE) available.filter { it.position==slot.position||slot.position in it.alternativePositions }.maxByOrNull { it.overallRating }?.also { available.remove(it) } else null
-            val historicalName = if (side == TeamSide.RED) selectedOpponentStartingEleven().getOrNull(index) else null
+            val historicalName = if (side == TeamSide.RED) {
+                selectedOpponentStartingEleven().getOrNull(index)
+            } else {
+                selectedHomeStartingEleven().getOrNull(index)
+            }
             val playerId = "${side.name.lowercase()}-${slot.number}-${if(side==TeamSide.RED)Random.nextInt(1_000_000) else 0}"
-            val historicalPlayer = if (side == TeamSide.RED) historicalOfferPlayer(historicalName, playerId, name, slot.number, slot.position) else null
+            val historicalPlayer = historicalOfferPlayer(historicalName, playerId, name, slot.number, slot.position)
             val player=owned?:historicalPlayer?:createPlayer(playerId,slot.number,slot.position,name,index,side==TeamSide.RED,historicalName)
             val direction=if(side==TeamSide.BLUE)1f else -1f
             MatchPlayer(player,side,slot.x,slot.z*direction,color.copyOf(),Player3DModel.create(player,color))
