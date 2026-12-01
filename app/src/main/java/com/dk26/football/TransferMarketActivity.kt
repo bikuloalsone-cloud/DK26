@@ -65,7 +65,7 @@ class TransferMarketActivity : Activity() {
         val start = page * pageSize
         val visible = allOffers.drop(start).take(pageSize)
         pageLabel.text = "${page + 1} / ${(allOffers.size + pageSize - 1) / pageSize}"
-        visible.forEach { offer ->
+        visible.forEachIndexed { index, offer ->
             val recruited = progress.hasPlayer(offer.id)
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -77,6 +77,11 @@ class TransferMarketActivity : Activity() {
                 ).apply { cornerRadius = dp(12).toFloat(); setStroke(dp(1), Color.rgb(232, 190, 96)) }
                 cameraDistance = 8000f * resources.displayMetrics.density
             }
+            val portraitPlayer = offer.toFootballPlayer()
+            card.addView(
+                PlayerPortraitView(this, portraitPlayer.appearance, offer.id.hashCode()),
+                LinearLayout.LayoutParams(dp(72), dp(88)).apply { rightMargin = dp(10) }
+            )
             val detail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val eraLabel = if (offer.era == "PROSPECT") "JEUNE PROSPECT" else "LÉGENDE • ${offer.era}"
             detail.addView(text("${offer.overall} GEN  •  ${offer.position.name.replace('_', ' ')}  •  $eraLabel", 12f, Color.rgb(255, 220, 110)))
@@ -95,7 +100,11 @@ class TransferMarketActivity : Activity() {
                     } else Toast.makeText(this@TransferMarketActivity, "Pièces insuffisantes ou joueur déjà recruté", Toast.LENGTH_SHORT).show()
                 }
             })
+            card.alpha = 0f
+            card.translationY = dp(12).toFloat()
             list.addView(card, LinearLayout.LayoutParams(-1, dp(102)).apply { setMargins(0, dp(3), 0, dp(3)) })
+            card.animate().alpha(1f).translationY(0f).setStartDelay((index.coerceAtMost(8) * 28L))
+                .setDuration(240L).start()
             card.setOnClickListener { reveal(card) }
         }
     }
