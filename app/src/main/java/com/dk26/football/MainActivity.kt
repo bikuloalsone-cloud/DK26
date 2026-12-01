@@ -1125,8 +1125,15 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         // Accélération, freinage et changement de direction selon l'agilité du joueur.
         val agility = player.player.attributes.agility.coerceIn(1, 99)
-        val acceleration = (11.5f + agility * 0.095f).coerceIn(12f, 21f)
-        val braking = (15f + agility * 0.065f).coerceIn(15f, 21.5f)
+        val agileDribble = ballOwner === player && PlayStyle.AGILE_DRIBBLING in profile.playStyles
+        val technicalDribble = ballOwner === player && PlayStyle.TECHNICAL_DRIBBLING in profile.playStyles
+        val dribbleResponse = when {
+            agileDribble -> 1.20f
+            technicalDribble -> 1.10f
+            else -> 1f
+        }
+        val acceleration = ((11.5f + agility * 0.095f) * dribbleResponse).coerceIn(12f, 24f)
+        val braking = ((15f + agility * 0.065f) * dribbleResponse).coerceIn(15f, 25.5f)
         val response = if (inputLength > 0.08f) acceleration else braking
         val deltaVX = targetVelocityX - controlledVelocityX
         val deltaVZ = targetVelocityZ - controlledVelocityZ
@@ -1157,6 +1164,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             skillMoveAnimationRemaining > 0f -> skillMoveAnimationAction
             normalizedSpeed < 0.07f -> PlayerAction.IDLE
             sprintIntent && staminaRatio > 0.12f && normalizedSpeed > 0.55f -> PlayerAction.SPRINT
+            ballOwner === player && agileDribble && normalizedSpeed > 0.07f -> PlayerAction.AGILE_DRIBBLE
+            ballOwner === player && normalizedSpeed > 0.07f -> PlayerAction.DRIBBLE
             normalizedSpeed < 0.45f -> PlayerAction.WALK
             else -> PlayerAction.RUN
         }
