@@ -127,6 +127,10 @@ class MainMenuActivity : Activity() {
         }, tileParams())
         content.addView(bottomRow, wideParams())
         setContentView(scroll)
+        content.alpha = 0f
+        content.translationY = dp(18).toFloat()
+        content.animate().alpha(1f).translationY(0f).setDuration(520)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
     private fun addTileRow(
