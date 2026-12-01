@@ -34,7 +34,7 @@ class ClubCatalogActivity : Activity() {
             setBackgroundColor(Color.rgb(7, 18, 16))
         }
         root.addView(text("ATLAS DES CLUBS DK26", 25f, Color.WHITE))
-        root.addView(text("Clubs historiques • identités DK26 • compositions de référence", 12f, Color.rgb(145, 220, 169)))
+        root.addView(text("${DK26ClubCatalog.clubs.size} clubs historiques • identités DK26 • compositions de référence", 12f, Color.rgb(145, 220, 169)))
         val search = EditText(this).apply {
             hint = "Rechercher un club, un pays ou un championnat"
             setSingleLine(true)
