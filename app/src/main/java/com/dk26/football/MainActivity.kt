@@ -316,6 +316,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val lineColor =
         floatArrayOf(0.96f, 0.97f, 0.92f, 1f)
 
+    @Volatile private var activeStadiumThemeId = "classic"
     private val stadiumColor = floatArrayOf(0.12f, 0.15f, 0.18f, 1f)
     private val blueSeatColor = floatArrayOf(0.035f, 0.18f, 0.55f, 1f)
     private val redSeatColor = floatArrayOf(0.62f, 0.055f, 0.045f, 1f)
@@ -326,6 +327,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     /** Applique la palette du stade sélectionné au rendu 3D sans recréer les buffers OpenGL. */
     fun setStadiumTheme(themeId: String) {
+        activeStadiumThemeId = StadiumThemeCatalog.find(themeId).id
         val theme = StadiumThemeCatalog.find(themeId)
         System.arraycopy(theme.concreteColor, 0, stadiumColor, 0, 4)
         System.arraycopy(theme.seatPalette[0], 0, blueSeatColor, 0, 4)
@@ -3112,6 +3114,13 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val advertisingBoards = FloatArrayBuilder()
         val goalFrames = FloatArrayBuilder()
         val cornerFlags = FloatArrayBuilder()
+        val standRows = when (activeStadiumThemeId) {
+            "royal" -> 7
+            "africa" -> 5
+            "neon" -> 6
+            "sunset" -> 4
+            else -> 6
+        }
 
         // Panneaux périphériques à faible polygones, en quatre segments par côté.
         for (segment in 0 until 16) {
@@ -3167,7 +3176,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         // Gradins latéraux.
-        for (row in 0 until 6) {
+        for (row in 0 until standRows) {
             val inner = 37.2f + row * 1.15f
             val outer = inner + 0.92f
             val bottom = 0.25f + row * 0.72f
@@ -3186,7 +3195,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         // Gradins derrière les deux buts.
-        for (row in 0 until 6) {
+        for (row in 0 until standRows) {
             val inner = 54.2f + row * 1.15f
             val outer = inner + 0.92f
             val bottom = 0.25f + row * 0.72f
@@ -3205,41 +3214,54 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         // Toiture périphérique du stade : couvertures latérales et derrière les buts.
-        val roofBottom = 7.35f
-        val roofTop = 8.05f
+        val roofBottom = when (activeStadiumThemeId) {
+            "royal" -> 8.00f
+            "africa" -> 6.65f
+            "neon" -> 7.75f
+            "sunset" -> 6.90f
+            else -> 7.35f
+        }
+        val roofTop = roofBottom + 0.72f
+        val beamBottom = roofBottom - 0.60f
+        val beamTop = roofBottom + 0.10f
+        val supportTop = roofBottom - 0.45f
+        val fasciaBottom = roofBottom - 0.70f
+        val fasciaTop = roofBottom - 0.10f
+        val lightBottom = roofBottom - 0.23f
+        val lightTop = roofBottom - 0.13f
         addBox(structure, -48f, roofBottom, -62f, -40f, roofTop, 62f)
         addBox(structure, 40f, roofBottom, -62f, 48f, roofTop, 62f)
         addBox(structure, -40f, roofBottom, -63f, 40f, roofTop, -55f)
         addBox(structure, -40f, roofBottom, 55f, 40f, roofTop, 63f)
 
         // Poutres maîtresses sous les deux longues tribunes.
-        addBox(structure, -46f, 6.75f, -61f, -44.8f, 7.45f, 61f)
-        addBox(structure, 44.8f, 6.75f, -61f, 46f, 7.45f, 61f)
-        addBox(structure, -40f, 6.75f, -60f, 40f, 7.45f, -58.8f)
-        addBox(structure, -40f, 6.75f, 58.8f, 40f, 7.45f, 60f)
+        addBox(structure, -46f, beamBottom, -61f, -44.8f, beamTop, 61f)
+        addBox(structure, 44.8f, beamBottom, -61f, 46f, beamTop, 61f)
+        addBox(structure, -40f, beamBottom, -60f, 40f, beamTop, -58.8f)
+        addBox(structure, -40f, beamBottom, 58.8f, 40f, beamTop, 60f)
 
         // Poteaux de soutien espacés pour donner de la profondeur aux tribunes.
         for (z in listOf(-52f, -26f, 0f, 26f, 52f)) {
-            addBox(structure, -45.8f, 0.2f, z - 0.34f, -45.1f, 6.9f, z + 0.34f)
-            addBox(structure, 45.1f, 0.2f, z - 0.34f, 45.8f, 6.9f, z + 0.34f)
+            addBox(structure, -45.8f, 0.2f, z - 0.34f, -45.1f, supportTop, z + 0.34f)
+            addBox(structure, 45.1f, 0.2f, z - 0.34f, 45.8f, supportTop, z + 0.34f)
         }
         for (x in listOf(-30f, -15f, 0f, 15f, 30f)) {
-            addBox(structure, x - 0.34f, 0.2f, -59.6f, x + 0.34f, 6.9f, -58.9f)
-            addBox(structure, x - 0.34f, 0.2f, 58.9f, x + 0.34f, 6.9f, 59.6f)
+            addBox(structure, x - 0.34f, 0.2f, -59.6f, x + 0.34f, supportTop, -58.9f)
+            addBox(structure, x - 0.34f, 0.2f, 58.9f, x + 0.34f, supportTop, 59.6f)
         }
 
         // Bandeau supérieur continu au-dessus des sièges.
-        addBox(structure, -47.5f, 6.65f, -62f, -46.5f, 7.25f, 62f)
-        addBox(structure, 46.5f, 6.65f, -62f, 47.5f, 7.25f, 62f)
+        addBox(structure, -47.5f, fasciaBottom, -62f, -46.5f, fasciaTop, 62f)
+        addBox(structure, 46.5f, fasciaBottom, -62f, 47.5f, fasciaTop, 62f)
 
         // Barres lumineuses fixées sous le toit, tournées vers la pelouse.
         for (z in listOf(-50f, -30f, -10f, 10f, 30f, 50f)) {
-            addBox(floodlights, -43.8f, 7.12f, z - 0.72f, -41.0f, 7.22f, z + 0.72f)
-            addBox(floodlights, 41.0f, 7.12f, z - 0.72f, 43.8f, 7.22f, z + 0.72f)
+            addBox(floodlights, -43.8f, lightBottom, z - 0.72f, -41.0f, lightTop, z + 0.72f)
+            addBox(floodlights, 41.0f, lightBottom, z - 0.72f, 43.8f, lightTop, z + 0.72f)
         }
         for (x in listOf(-28f, -14f, 0f, 14f, 28f)) {
-            addBox(floodlights, x - 0.72f, 7.12f, -59.0f, x + 0.72f, 7.22f, -56.8f)
-            addBox(floodlights, x - 0.72f, 7.12f, 56.8f, x + 0.72f, 7.22f, 59.0f)
+            addBox(floodlights, x - 0.72f, lightBottom, -59.0f, x + 0.72f, lightTop, -56.8f)
+            addBox(floodlights, x - 0.72f, lightBottom, 56.8f, x + 0.72f, lightTop, 59.0f)
         }
 
         return StadiumGeometry(
