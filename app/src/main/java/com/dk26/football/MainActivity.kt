@@ -149,6 +149,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var linesBuffer = 0
     private var stadiumBuffer = 0
     private var stadiumVertexCount = 0
+    private var stadiumRoofBuffer = 0
+    private var stadiumRoofVertexCount = 0
     private var blueSeatBuffer = 0
     private var blueSeatVertexCount = 0
     private var redSeatBuffer = 0
@@ -242,6 +244,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     private data class StadiumGeometry(
         val structure: FloatArray,
+        val roof: FloatArray,
         val blueSeats: FloatArray,
         val redSeats: FloatArray,
         val floodlights: FloatArray,
@@ -334,6 +337,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
     }
     private val stadiumColor = floatArrayOf(0.12f, 0.15f, 0.18f, 1f)
+    private val stadiumRoofColor = floatArrayOf(0.025f, 0.04f, 0.06f, 1f)
     private val blueSeatColor = floatArrayOf(0.035f, 0.18f, 0.55f, 1f)
     private val redSeatColor = floatArrayOf(0.62f, 0.055f, 0.045f, 1f)
     private val floodlightColor = floatArrayOf(0.98f, 0.91f, 0.68f, 1f)
@@ -346,6 +350,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         activeStadiumThemeId = StadiumThemeCatalog.find(themeId).id
         val theme = StadiumThemeCatalog.find(themeId)
         System.arraycopy(theme.concreteColor, 0, stadiumColor, 0, 4)
+        System.arraycopy(theme.roofColor, 0, stadiumRoofColor, 0, 4)
         System.arraycopy(theme.seatPalette[0], 0, blueSeatColor, 0, 4)
         System.arraycopy(theme.seatPalette[1], 0, redSeatColor, 0, 4)
         System.arraycopy(theme.accentColor, 0, floodlightColor, 0, 4)
@@ -809,6 +814,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val stadium = buildStadium()
         stadiumBuffer = uploadStaticGeometry(stadium.structure)
         stadiumVertexCount = stadium.structure.size / 3
+        stadiumRoofBuffer = uploadStaticGeometry(stadium.roof)
+        stadiumRoofVertexCount = stadium.roof.size / 3
         blueSeatBuffer = uploadStaticGeometry(stadium.blueSeats)
         blueSeatVertexCount = stadium.blueSeats.size / 3
         redSeatBuffer = uploadStaticGeometry(stadium.redSeats)
@@ -897,6 +904,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             stadiumVertexCount,
             GLES20.GL_TRIANGLES,
             stadiumColor
+        )
+        drawStaticBuffer(
+            stadiumRoofBuffer,
+            stadiumRoofVertexCount,
+            GLES20.GL_TRIANGLES,
+            stadiumRoofColor
         )
 
         drawStaticBuffer(
@@ -3129,6 +3142,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
      */
     private fun buildStadium(): StadiumGeometry {
         val structure = FloatArrayBuilder()
+        val roof = FloatArrayBuilder()
         val blueSeats = FloatArrayBuilder()
         val redSeats = FloatArrayBuilder()
         val floodlights = FloatArrayBuilder()
@@ -3250,16 +3264,16 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val fasciaTop = roofBottom - 0.10f
         val lightBottom = roofBottom - 0.23f
         val lightTop = roofBottom - 0.13f
-        addBox(structure, -48f, roofBottom, -62f, -40f, roofTop, 62f)
-        addBox(structure, 40f, roofBottom, -62f, 48f, roofTop, 62f)
-        addBox(structure, -40f, roofBottom, -63f, 40f, roofTop, -55f)
-        addBox(structure, -40f, roofBottom, 55f, 40f, roofTop, 63f)
+        addBox(roof, -48f, roofBottom, -62f, -40f, roofTop, 62f)
+        addBox(roof, 40f, roofBottom, -62f, 48f, roofTop, 62f)
+        addBox(roof, -40f, roofBottom, -63f, 40f, roofTop, -55f)
+        addBox(roof, -40f, roofBottom, 55f, 40f, roofTop, 63f)
 
         // Poutres maîtresses sous les deux longues tribunes.
-        addBox(structure, -46f, beamBottom, -61f, -44.8f, beamTop, 61f)
-        addBox(structure, 44.8f, beamBottom, -61f, 46f, beamTop, 61f)
-        addBox(structure, -40f, beamBottom, -60f, 40f, beamTop, -58.8f)
-        addBox(structure, -40f, beamBottom, 58.8f, 40f, beamTop, 60f)
+        addBox(roof, -46f, beamBottom, -61f, -44.8f, beamTop, 61f)
+        addBox(roof, 44.8f, beamBottom, -61f, 46f, beamTop, 61f)
+        addBox(roof, -40f, beamBottom, -60f, 40f, beamTop, -58.8f)
+        addBox(roof, -40f, beamBottom, 58.8f, 40f, beamTop, 60f)
 
         // Poteaux de soutien espacés pour donner de la profondeur aux tribunes.
         for (z in listOf(-52f, -26f, 0f, 26f, 52f)) {
@@ -3272,8 +3286,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         // Bandeau supérieur continu au-dessus des sièges.
-        addBox(structure, -47.5f, fasciaBottom, -62f, -46.5f, fasciaTop, 62f)
-        addBox(structure, 46.5f, fasciaBottom, -62f, 47.5f, fasciaTop, 62f)
+        addBox(roof, -47.5f, fasciaBottom, -62f, -46.5f, fasciaTop, 62f)
+        addBox(roof, 46.5f, fasciaBottom, -62f, 47.5f, fasciaTop, 62f)
 
         // Barres lumineuses fixées sous le toit, tournées vers la pelouse.
         for (z in listOf(-50f, -30f, -10f, 10f, 30f, 50f)) {
@@ -3287,6 +3301,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
         return StadiumGeometry(
             structure = structure.toArray(),
+            roof = roof.toArray(),
             blueSeats = blueSeats.toArray(),
             redSeats = redSeats.toArray(),
             floodlights = floodlights.toArray(),
