@@ -383,6 +383,15 @@ class GameActivity : Activity(), GameCommandListener {
         super.onPause()
     }
 
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (resultRecorded) {
+            super.onBackPressed()
+        } else {
+            pauseMatch()
+        }
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         renderHandler.removeCallbacks(renderPump)
