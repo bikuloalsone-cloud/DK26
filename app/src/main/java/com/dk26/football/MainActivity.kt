@@ -306,6 +306,32 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val redSeatColor = floatArrayOf(0.62f, 0.055f, 0.045f, 1f)
     private val floodlightColor = floatArrayOf(0.98f, 0.91f, 0.68f, 1f)
 
+    /** Applique la palette du stade sélectionné au rendu 3D sans recréer les buffers OpenGL. */
+    fun setStadiumTheme(themeId: String) {
+        val theme = StadiumThemeCatalog.find(themeId)
+        System.arraycopy(theme.concreteColor, 0, stadiumColor, 0, 4)
+        System.arraycopy(theme.seatPalette[0], 0, blueSeatColor, 0, 4)
+        System.arraycopy(theme.seatPalette[1], 0, redSeatColor, 0, 4)
+        System.arraycopy(theme.accentColor, 0, floodlightColor, 0, 4)
+
+        val light = when (theme.id) {
+            "royal" -> floatArrayOf(0.10f, 0.22f, 0.36f, 1f)
+            "africa" -> floatArrayOf(0.20f, 0.38f, 0.12f, 1f)
+            "neon" -> floatArrayOf(0.08f, 0.32f, 0.40f, 1f)
+            "sunset" -> floatArrayOf(0.42f, 0.22f, 0.12f, 1f)
+            else -> floatArrayOf(0.035f, 0.31f, 0.09f, 1f)
+        }
+        val dark = when (theme.id) {
+            "royal" -> floatArrayOf(0.05f, 0.12f, 0.25f, 1f)
+            "africa" -> floatArrayOf(0.12f, 0.26f, 0.09f, 1f)
+            "neon" -> floatArrayOf(0.035f, 0.18f, 0.25f, 1f)
+            "sunset" -> floatArrayOf(0.28f, 0.13f, 0.08f, 1f)
+            else -> floatArrayOf(0.025f, 0.25f, 0.065f, 1f)
+        }
+        System.arraycopy(light, 0, pitchLightColor, 0, 4)
+        System.arraycopy(dark, 0, pitchDarkColor, 0, 4)
+    }
+
     private val vertexShader = """
         attribute vec3 aPosition;
         uniform mat4 uMVP;
