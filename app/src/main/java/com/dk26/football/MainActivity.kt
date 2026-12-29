@@ -155,6 +155,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var redSeatVertexCount = 0
     private var floodlightBuffer = 0
     private var floodlightVertexCount = 0
+    private var advertisingBoardBuffer = 0
+    private var advertisingBoardVertexCount = 0
+    private var goalFrameBuffer = 0
+    private var goalFrameVertexCount = 0
+    private var cornerFlagBuffer = 0
+    private var cornerFlagVertexCount = 0
     private var ballBuffer = 0
     private var ballVertexCount = 0
     private var ballPanelBuffer = 0
@@ -238,7 +244,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val structure: FloatArray,
         val blueSeats: FloatArray,
         val redSeats: FloatArray,
-        val floodlights: FloatArray
+        val floodlights: FloatArray,
+        val advertisingBoards: FloatArray,
+        val goalFrames: FloatArray,
+        val cornerFlags: FloatArray
     )
 
     private data class BonePartTransform(
@@ -311,6 +320,9 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val blueSeatColor = floatArrayOf(0.035f, 0.18f, 0.55f, 1f)
     private val redSeatColor = floatArrayOf(0.62f, 0.055f, 0.045f, 1f)
     private val floodlightColor = floatArrayOf(0.98f, 0.91f, 0.68f, 1f)
+    private val advertisingBoardColor = floatArrayOf(0.05f, 0.36f, 0.28f, 1f)
+    private val goalFrameColor = floatArrayOf(0.92f, 0.95f, 0.91f, 1f)
+    private val cornerFlagColor = floatArrayOf(0.96f, 0.72f, 0.16f, 1f)
 
     /** Applique la palette du stade sélectionné au rendu 3D sans recréer les buffers OpenGL. */
     fun setStadiumTheme(themeId: String) {
@@ -319,6 +331,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         System.arraycopy(theme.seatPalette[0], 0, blueSeatColor, 0, 4)
         System.arraycopy(theme.seatPalette[1], 0, redSeatColor, 0, 4)
         System.arraycopy(theme.accentColor, 0, floodlightColor, 0, 4)
+        System.arraycopy(theme.boardColor, 0, advertisingBoardColor, 0, 4)
+        System.arraycopy(theme.accentColor, 0, cornerFlagColor, 0, 4)
 
         val light = when (theme.id) {
             "royal" -> floatArrayOf(0.10f, 0.22f, 0.36f, 1f)
@@ -783,6 +797,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         redSeatVertexCount = stadium.redSeats.size / 3
         floodlightBuffer = uploadStaticGeometry(stadium.floodlights)
         floodlightVertexCount = stadium.floodlights.size / 3
+        advertisingBoardBuffer = uploadStaticGeometry(stadium.advertisingBoards)
+        advertisingBoardVertexCount = stadium.advertisingBoards.size / 3
+        goalFrameBuffer = uploadStaticGeometry(stadium.goalFrames)
+        goalFrameVertexCount = stadium.goalFrames.size / 3
+        cornerFlagBuffer = uploadStaticGeometry(stadium.cornerFlags)
+        cornerFlagVertexCount = stadium.cornerFlags.size / 3
 
         buildPlayers()
 
@@ -899,6 +919,24 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             floodlightVertexCount,
             GLES20.GL_TRIANGLES,
             floodlightColor
+        )
+        drawStaticBuffer(
+            advertisingBoardBuffer,
+            advertisingBoardVertexCount,
+            GLES20.GL_TRIANGLES,
+            advertisingBoardColor
+        )
+        drawStaticBuffer(
+            goalFrameBuffer,
+            goalFrameVertexCount,
+            GLES20.GL_TRIANGLES,
+            goalFrameColor
+        )
+        drawStaticBuffer(
+            cornerFlagBuffer,
+            cornerFlagVertexCount,
+            GLES20.GL_TRIANGLES,
+            cornerFlagColor
         )
 
         // Ombres transparentes pour ancrer les joueurs et le ballon dans le terrain.
@@ -3071,6 +3109,62 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val blueSeats = FloatArrayBuilder()
         val redSeats = FloatArrayBuilder()
         val floodlights = FloatArrayBuilder()
+        val advertisingBoards = FloatArrayBuilder()
+        val goalFrames = FloatArrayBuilder()
+        val cornerFlags = FloatArrayBuilder()
+
+        // Panneaux périphériques à faible polygones, en quatre segments par côté.
+        for (segment in 0 until 16) {
+            val z0 = -50f + segment * 6.25f
+            val z1 = z0 + 6.05f
+            addBox(advertisingBoards, -34.75f, 0.28f, z0, -34.48f, 1.12f, z1)
+            addBox(advertisingBoards, 34.48f, 0.28f, z0, 34.75f, 1.12f, z1)
+        }
+        for (segment in 0 until 8) {
+            val x0 = -30f + segment * 7.5f
+            val x1 = x0 + 7.25f
+            addBox(advertisingBoards, x0, 0.28f, -52.82f, x1, 1.12f, -52.55f)
+            addBox(advertisingBoards, x0, 0.28f, 52.55f, x1, 1.12f, 52.82f)
+        }
+
+        // Cadres de buts en volume, traverses et filet géométrique simplifié.
+        for (goalZ in listOf(-52.5f, 52.5f)) {
+            val direction = if (goalZ < 0f) -1f else 1f
+            val backZ = goalZ + direction * 2.35f
+            addBox(goalFrames, -3.78f, 0f, goalZ - 0.09f, -3.62f, 2.44f, goalZ + 0.09f)
+            addBox(goalFrames, 3.62f, 0f, goalZ - 0.09f, 3.78f, 2.44f, goalZ + 0.09f)
+            addBox(goalFrames, -3.78f, 2.28f, goalZ - 0.09f, 3.78f, 2.44f, goalZ + 0.09f)
+            addBox(goalFrames, -3.62f, 0.06f, backZ - 0.07f, -3.50f, 2.36f, backZ + 0.07f)
+            addBox(goalFrames, 3.50f, 0.06f, backZ - 0.07f, 3.62f, 2.36f, backZ + 0.07f)
+            addBox(goalFrames, -3.62f, 2.24f, backZ - 0.07f, 3.62f, 2.36f, backZ + 0.07f)
+            addBox(goalFrames, -3.62f, 0.04f, goalZ, 3.62f, 0.16f, backZ)
+            for (i in 1 until 10) {
+                val x = -3.62f + i * 0.724f
+                addBox(goalFrames, x, 0.10f, backZ - 0.045f, x + 0.035f, 2.30f, backZ + 0.045f)
+            }
+            for (row in 1 until 6) {
+                val y = row * 0.36f
+                addBox(goalFrames, -3.58f, y, backZ - 0.045f, 3.58f, y + 0.025f, backZ + 0.045f)
+            }
+            for (i in 1 until 7) {
+                val x = -3.62f + i * 1.03f
+                addBox(goalFrames, x, 0.10f, goalZ + direction * 0.15f, x + 0.025f, 2.30f, backZ)
+            }
+        }
+
+        // Drapeaux de coin : petit mât et triangle coloré pour chaque angle.
+        for (x in listOf(-34f, 34f)) {
+            for (z in listOf(-52.5f, 52.5f)) {
+                addBox(cornerFlags, x - 0.035f, 0.05f, z - 0.035f, x + 0.035f, 2.0f, z + 0.035f)
+                val direction = if (x < 0f) 1f else -1f
+                val forward = if (z < 0f) 1f else -1f
+                cornerFlags.add(
+                    x, 1.92f, z,
+                    x + direction * 0.78f, 1.63f, z,
+                    x, 1.32f, z + forward * 0.18f
+                )
+            }
+        }
 
         // Gradins latéraux.
         for (row in 0 until 6) {
@@ -3152,7 +3246,10 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             structure = structure.toArray(),
             blueSeats = blueSeats.toArray(),
             redSeats = redSeats.toArray(),
-            floodlights = floodlights.toArray()
+            floodlights = floodlights.toArray(),
+            advertisingBoards = advertisingBoards.toArray(),
+            goalFrames = goalFrames.toArray(),
+            cornerFlags = cornerFlags.toArray()
         )
     }
 
