@@ -18,6 +18,13 @@ class GameVisualSettingsTest {
     }
 
     @Test
+    fun frameCadenceMatchesTheSelectedGraphicsProfile() {
+        assertEquals(33L, GameVisualSettings.Quality.LOW.frameIntervalMs)
+        assertEquals(22L, GameVisualSettings.Quality.BALANCED.frameIntervalMs)
+        assertEquals(16L, GameVisualSettings.Quality.HIGH.frameIntervalMs)
+    }
+
+    @Test
     fun profilesHaveDistinctUserFacingDescriptions() {
         val profiles = GameVisualSettings.Quality.entries
         assertEquals(3, profiles.size)
