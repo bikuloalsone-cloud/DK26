@@ -19,6 +19,16 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Set up Python for original stadium artwork
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate five original stadium backgrounds
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python tools/generate_visual_assets.py
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
