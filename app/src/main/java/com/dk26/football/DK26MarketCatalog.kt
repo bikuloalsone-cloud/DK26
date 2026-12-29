@@ -85,8 +85,11 @@ data class MarketOffer(
             position = position, alternativePositions = emptyList(), preferredFoot = preferredFoot,
             overallRating = overall, potential = overall, weakFoot = 4, skillMoves = if (PlayStyle.TECHNICAL_DRIBBLING in styles) 5 else 3,
             workRateAttack = 3, workRateDefense = 2, appearance = appearance,
-            attributes = attrs, goalkeeper = if (position == PlayerPosition.GOALKEEPER) {
-                GoalkeeperAttributes(overall, overall - 2, overall - 4, overall + 1, overall, overall - 8)
+            attributes = LegendAttributeProfiles.apply(id, attrs),
+            goalkeeper = if (position == PlayerPosition.GOALKEEPER) {
+                LegendAttributeProfiles.goalkeeper(id) ?: GoalkeeperAttributes(
+                    overall, overall - 2, overall - 4, overall + 1, overall, overall - 8
+                )
             } else null,
             playStyles = styles
         )

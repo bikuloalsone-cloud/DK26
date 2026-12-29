@@ -125,7 +125,7 @@ object PlayerSkills {
             else -> 1f
         }
 
-        return when (action) {
+        val baseEffect = when (action) {
             SkillAction.FINESSE_SHOT -> SkillEffect(
                 action, 0.90f * bonus(1.08f),
                 multiplier(profile.finishing, bonus(1.16f)), 1f, 1f
@@ -188,6 +188,10 @@ object PlayerSkills {
                 multiplier(profile.goalkeeper, bonus(1.12f))
             )
         }
+        return HiddenPlayerTraits.adjust(
+            baseEffect,
+            HiddenPlayerTraits.forPlayer(profile.playerId)
+        )
     }
 
     /**

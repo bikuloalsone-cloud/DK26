@@ -149,12 +149,20 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var linesBuffer = 0
     private var stadiumBuffer = 0
     private var stadiumVertexCount = 0
+    private var stadiumRoofBuffer = 0
+    private var stadiumRoofVertexCount = 0
     private var blueSeatBuffer = 0
     private var blueSeatVertexCount = 0
     private var redSeatBuffer = 0
     private var redSeatVertexCount = 0
     private var floodlightBuffer = 0
     private var floodlightVertexCount = 0
+    private var advertisingBoardBuffer = 0
+    private var advertisingBoardVertexCount = 0
+    private var goalFrameBuffer = 0
+    private var goalFrameVertexCount = 0
+    private var cornerFlagBuffer = 0
+    private var cornerFlagVertexCount = 0
     private var ballBuffer = 0
     private var ballVertexCount = 0
     private var ballPanelBuffer = 0
@@ -236,9 +244,13 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     private data class StadiumGeometry(
         val structure: FloatArray,
+        val roof: FloatArray,
         val blueSeats: FloatArray,
         val redSeats: FloatArray,
-        val floodlights: FloatArray
+        val floodlights: FloatArray,
+        val advertisingBoards: FloatArray,
+        val goalFrames: FloatArray,
+        val cornerFlags: FloatArray
     )
 
     private data class BonePartTransform(
@@ -259,6 +271,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var controlledVelocityX = 0f
     private var controlledVelocityZ = 0f
     @Volatile private var movementMultiplier = 1f
+    @Volatile private var matchMinute = 0
+
+    /** Synchronise la minute du match pour les qualités mentales de fin de rencontre. */
+    fun setMatchMinute(minute: Int) {
+        matchMinute = minute.coerceIn(0, 90)
+    }
     @Volatile private var tacticalIntent = 0f
     @Volatile private var pressingActive = false
     @Volatile var onGoal: ((BallEvent) -> Unit)? = null
@@ -301,10 +319,55 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private val lineColor =
         floatArrayOf(0.96f, 0.97f, 0.92f, 1f)
 
+    @Volatile private var activeStadiumThemeId = "classic"
+    @Volatile private var graphicsQuality = "balanced"
+
+    /** Sélectionne le niveau d'ombres du profil graphique actif. */
+    fun setGraphicsQuality(qualityId: String) {
+        graphicsQuality = when (qualityId.lowercase()) {
+            "low" -> "low"
+            "high" -> "high"
+            else -> "balanced"
+        }
+    }
     private val stadiumColor = floatArrayOf(0.12f, 0.15f, 0.18f, 1f)
+    private val stadiumRoofColor = floatArrayOf(0.025f, 0.04f, 0.06f, 1f)
     private val blueSeatColor = floatArrayOf(0.035f, 0.18f, 0.55f, 1f)
     private val redSeatColor = floatArrayOf(0.62f, 0.055f, 0.045f, 1f)
     private val floodlightColor = floatArrayOf(0.98f, 0.91f, 0.68f, 1f)
+    private val advertisingBoardColor = floatArrayOf(0.05f, 0.36f, 0.28f, 1f)
+    private val goalFrameColor = floatArrayOf(0.92f, 0.95f, 0.91f, 1f)
+    private val cornerFlagColor = floatArrayOf(0.96f, 0.72f, 0.16f, 1f)
+
+    /** Applique la palette du stade sélectionné au rendu 3D sans recréer les buffers OpenGL. */
+    fun setStadiumTheme(themeId: String) {
+        activeStadiumThemeId = StadiumThemeCatalog.find(themeId).id
+        val theme = StadiumThemeCatalog.find(themeId)
+        System.arraycopy(theme.concreteColor, 0, stadiumColor, 0, 4)
+        System.arraycopy(theme.roofColor, 0, stadiumRoofColor, 0, 4)
+        System.arraycopy(theme.seatPalette[0], 0, blueSeatColor, 0, 4)
+        System.arraycopy(theme.seatPalette[1], 0, redSeatColor, 0, 4)
+        System.arraycopy(theme.accentColor, 0, floodlightColor, 0, 4)
+        System.arraycopy(theme.boardColor, 0, advertisingBoardColor, 0, 4)
+        System.arraycopy(theme.accentColor, 0, cornerFlagColor, 0, 4)
+
+        val light = when (theme.id) {
+            "royal" -> floatArrayOf(0.10f, 0.22f, 0.36f, 1f)
+            "africa" -> floatArrayOf(0.20f, 0.38f, 0.12f, 1f)
+            "neon" -> floatArrayOf(0.08f, 0.32f, 0.40f, 1f)
+            "sunset" -> floatArrayOf(0.42f, 0.22f, 0.12f, 1f)
+            else -> floatArrayOf(0.035f, 0.31f, 0.09f, 1f)
+        }
+        val dark = when (theme.id) {
+            "royal" -> floatArrayOf(0.05f, 0.12f, 0.25f, 1f)
+            "africa" -> floatArrayOf(0.12f, 0.26f, 0.09f, 1f)
+            "neon" -> floatArrayOf(0.035f, 0.18f, 0.25f, 1f)
+            "sunset" -> floatArrayOf(0.28f, 0.13f, 0.08f, 1f)
+            else -> floatArrayOf(0.025f, 0.25f, 0.065f, 1f)
+        }
+        System.arraycopy(light, 0, pitchLightColor, 0, 4)
+        System.arraycopy(dark, 0, pitchDarkColor, 0, 4)
+    }
 
     private val vertexShader = """
         attribute vec3 aPosition;
@@ -640,14 +703,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private fun controlledSkillEffect(action: SkillAction): SkillEffect? {
         val player = controlledPlayer?.player ?: return null
         val base = PlayerSkills.getEffect(PlayerSkills.createProfile(player), action)
+        val clutch = HiddenPlayerTraits.lateMatchMultiplier(player.id, matchMinute)
+        val composed = base.copy(
+            powerMultiplier = base.powerMultiplier * clutch,
+            accuracyMultiplier = base.accuracyMultiplier * clutch
+        )
         val levelBonus = developmentBonuses[player.id]?.get(action) ?: 0
-        if (levelBonus <= 0) return base
+        if (levelBonus <= 0) return composed
         val trainedMultiplier = 1f + levelBonus.coerceIn(0, 20) / 100f
-        return base.copy(
-            powerMultiplier = (base.powerMultiplier * trainedMultiplier).coerceAtMost(1.50f),
-            accuracyMultiplier = (base.accuracyMultiplier * trainedMultiplier).coerceAtMost(1.50f),
-            speedMultiplier = (base.speedMultiplier * trainedMultiplier).coerceAtMost(1.50f),
-            controlMultiplier = (base.controlMultiplier * trainedMultiplier).coerceAtMost(1.50f)
+        return composed.copy(
+            powerMultiplier = (composed.powerMultiplier * trainedMultiplier).coerceAtMost(1.50f),
+            accuracyMultiplier = (composed.accuracyMultiplier * trainedMultiplier).coerceAtMost(1.50f),
+            speedMultiplier = (composed.speedMultiplier * trainedMultiplier).coerceAtMost(1.50f),
+            controlMultiplier = (composed.controlMultiplier * trainedMultiplier).coerceAtMost(1.50f)
         )
     }
 
@@ -740,12 +808,20 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         val stadium = buildStadium()
         stadiumBuffer = uploadStaticGeometry(stadium.structure)
         stadiumVertexCount = stadium.structure.size / 3
+        stadiumRoofBuffer = uploadStaticGeometry(stadium.roof)
+        stadiumRoofVertexCount = stadium.roof.size / 3
         blueSeatBuffer = uploadStaticGeometry(stadium.blueSeats)
         blueSeatVertexCount = stadium.blueSeats.size / 3
         redSeatBuffer = uploadStaticGeometry(stadium.redSeats)
         redSeatVertexCount = stadium.redSeats.size / 3
         floodlightBuffer = uploadStaticGeometry(stadium.floodlights)
         floodlightVertexCount = stadium.floodlights.size / 3
+        advertisingBoardBuffer = uploadStaticGeometry(stadium.advertisingBoards)
+        advertisingBoardVertexCount = stadium.advertisingBoards.size / 3
+        goalFrameBuffer = uploadStaticGeometry(stadium.goalFrames)
+        goalFrameVertexCount = stadium.goalFrames.size / 3
+        cornerFlagBuffer = uploadStaticGeometry(stadium.cornerFlags)
+        cornerFlagVertexCount = stadium.cornerFlags.size / 3
 
         buildPlayers()
 
@@ -798,7 +874,6 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         if (program == 0) return
 
         val now = System.nanoTime()
-
         val deltaSeconds = if (lastFrameNanos == 0L) {
             0.016f
         } else {
@@ -820,6 +895,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             stadiumVertexCount,
             GLES20.GL_TRIANGLES,
             stadiumColor
+        )
+        drawStaticBuffer(
+            stadiumRoofBuffer,
+            stadiumRoofVertexCount,
+            GLES20.GL_TRIANGLES,
+            stadiumRoofColor
         )
 
         drawStaticBuffer(
@@ -863,7 +944,27 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             GLES20.GL_TRIANGLES,
             floodlightColor
         )
+        drawStaticBuffer(
+            advertisingBoardBuffer,
+            advertisingBoardVertexCount,
+            GLES20.GL_TRIANGLES,
+            advertisingBoardColor
+        )
+        drawStaticBuffer(
+            goalFrameBuffer,
+            goalFrameVertexCount,
+            GLES20.GL_TRIANGLES,
+            goalFrameColor
+        )
+        drawStaticBuffer(
+            cornerFlagBuffer,
+            cornerFlagVertexCount,
+            GLES20.GL_TRIANGLES,
+            cornerFlagColor
+        )
 
+        // Les ombres coûtent plus cher sur les appareils modestes : profil économique = désactivées.
+        if (graphicsQuality != "low") {
         // Ombres transparentes pour ancrer les joueurs et le ballon dans le terrain.
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -887,6 +988,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
 
+        }
         for (batch in playerBatches) {
             drawStaticBuffer(
                 batch.bufferId,
@@ -3031,12 +3133,76 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
      */
     private fun buildStadium(): StadiumGeometry {
         val structure = FloatArrayBuilder()
+        val roof = FloatArrayBuilder()
         val blueSeats = FloatArrayBuilder()
         val redSeats = FloatArrayBuilder()
         val floodlights = FloatArrayBuilder()
+        val advertisingBoards = FloatArrayBuilder()
+        val goalFrames = FloatArrayBuilder()
+        val cornerFlags = FloatArrayBuilder()
+        val standRows = when (activeStadiumThemeId) {
+            "royal" -> 7
+            "africa" -> 5
+            "neon" -> 6
+            "sunset" -> 4
+            else -> 6
+        }
+
+        // Panneaux périphériques à faible polygones, en quatre segments par côté.
+        for (segment in 0 until 16) {
+            val z0 = -50f + segment * 6.25f
+            val z1 = z0 + 6.05f
+            addBox(advertisingBoards, -34.75f, 0.28f, z0, -34.48f, 1.12f, z1)
+            addBox(advertisingBoards, 34.48f, 0.28f, z0, 34.75f, 1.12f, z1)
+        }
+        for (segment in 0 until 8) {
+            val x0 = -30f + segment * 7.5f
+            val x1 = x0 + 7.25f
+            addBox(advertisingBoards, x0, 0.28f, -52.82f, x1, 1.12f, -52.55f)
+            addBox(advertisingBoards, x0, 0.28f, 52.55f, x1, 1.12f, 52.82f)
+        }
+
+        // Cadres de buts en volume, traverses et filet géométrique simplifié.
+        for (goalZ in listOf(-52.5f, 52.5f)) {
+            val direction = if (goalZ < 0f) -1f else 1f
+            val backZ = goalZ + direction * 2.35f
+            addBox(goalFrames, -3.78f, 0f, goalZ - 0.09f, -3.62f, 2.44f, goalZ + 0.09f)
+            addBox(goalFrames, 3.62f, 0f, goalZ - 0.09f, 3.78f, 2.44f, goalZ + 0.09f)
+            addBox(goalFrames, -3.78f, 2.28f, goalZ - 0.09f, 3.78f, 2.44f, goalZ + 0.09f)
+            addBox(goalFrames, -3.62f, 0.06f, backZ - 0.07f, -3.50f, 2.36f, backZ + 0.07f)
+            addBox(goalFrames, 3.50f, 0.06f, backZ - 0.07f, 3.62f, 2.36f, backZ + 0.07f)
+            addBox(goalFrames, -3.62f, 2.24f, backZ - 0.07f, 3.62f, 2.36f, backZ + 0.07f)
+            addBox(goalFrames, -3.62f, 0.04f, goalZ, 3.62f, 0.16f, backZ)
+            for (i in 1 until 10) {
+                val x = -3.62f + i * 0.724f
+                addBox(goalFrames, x, 0.10f, backZ - 0.045f, x + 0.035f, 2.30f, backZ + 0.045f)
+            }
+            for (row in 1 until 6) {
+                val y = row * 0.36f
+                addBox(goalFrames, -3.58f, y, backZ - 0.045f, 3.58f, y + 0.025f, backZ + 0.045f)
+            }
+            for (i in 1 until 7) {
+                val x = -3.62f + i * 1.03f
+                addBox(goalFrames, x, 0.10f, goalZ + direction * 0.15f, x + 0.025f, 2.30f, backZ)
+            }
+        }
+
+        // Drapeaux de coin : petit mât et triangle coloré pour chaque angle.
+        for (x in listOf(-34f, 34f)) {
+            for (z in listOf(-52.5f, 52.5f)) {
+                addBox(cornerFlags, x - 0.035f, 0.05f, z - 0.035f, x + 0.035f, 2.0f, z + 0.035f)
+                val direction = if (x < 0f) 1f else -1f
+                val forward = if (z < 0f) 1f else -1f
+                cornerFlags.add(
+                    x, 1.92f, z,
+                    x + direction * 0.78f, 1.63f, z,
+                    x, 1.32f, z + forward * 0.18f
+                )
+            }
+        }
 
         // Gradins latéraux.
-        for (row in 0 until 6) {
+        for (row in 0 until standRows) {
             val inner = 37.2f + row * 1.15f
             val outer = inner + 0.92f
             val bottom = 0.25f + row * 0.72f
@@ -3055,7 +3221,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         // Gradins derrière les deux buts.
-        for (row in 0 until 6) {
+        for (row in 0 until standRows) {
             val inner = 54.2f + row * 1.15f
             val outer = inner + 0.92f
             val bottom = 0.25f + row * 0.72f
@@ -3074,48 +3240,65 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         }
 
         // Toiture périphérique du stade : couvertures latérales et derrière les buts.
-        val roofBottom = 7.35f
-        val roofTop = 8.05f
-        addBox(structure, -48f, roofBottom, -62f, -40f, roofTop, 62f)
-        addBox(structure, 40f, roofBottom, -62f, 48f, roofTop, 62f)
-        addBox(structure, -40f, roofBottom, -63f, 40f, roofTop, -55f)
-        addBox(structure, -40f, roofBottom, 55f, 40f, roofTop, 63f)
+        val roofBottom = when (activeStadiumThemeId) {
+            "royal" -> 8.00f
+            "africa" -> 6.65f
+            "neon" -> 7.75f
+            "sunset" -> 6.90f
+            else -> 7.35f
+        }
+        val roofTop = roofBottom + 0.72f
+        val beamBottom = roofBottom - 0.60f
+        val beamTop = roofBottom + 0.10f
+        val supportTop = roofBottom - 0.45f
+        val fasciaBottom = roofBottom - 0.70f
+        val fasciaTop = roofBottom - 0.10f
+        val lightBottom = roofBottom - 0.23f
+        val lightTop = roofBottom - 0.13f
+        addBox(roof, -48f, roofBottom, -62f, -40f, roofTop, 62f)
+        addBox(roof, 40f, roofBottom, -62f, 48f, roofTop, 62f)
+        addBox(roof, -40f, roofBottom, -63f, 40f, roofTop, -55f)
+        addBox(roof, -40f, roofBottom, 55f, 40f, roofTop, 63f)
 
         // Poutres maîtresses sous les deux longues tribunes.
-        addBox(structure, -46f, 6.75f, -61f, -44.8f, 7.45f, 61f)
-        addBox(structure, 44.8f, 6.75f, -61f, 46f, 7.45f, 61f)
-        addBox(structure, -40f, 6.75f, -60f, 40f, 7.45f, -58.8f)
-        addBox(structure, -40f, 6.75f, 58.8f, 40f, 7.45f, 60f)
+        addBox(roof, -46f, beamBottom, -61f, -44.8f, beamTop, 61f)
+        addBox(roof, 44.8f, beamBottom, -61f, 46f, beamTop, 61f)
+        addBox(roof, -40f, beamBottom, -60f, 40f, beamTop, -58.8f)
+        addBox(roof, -40f, beamBottom, 58.8f, 40f, beamTop, 60f)
 
         // Poteaux de soutien espacés pour donner de la profondeur aux tribunes.
         for (z in listOf(-52f, -26f, 0f, 26f, 52f)) {
-            addBox(structure, -45.8f, 0.2f, z - 0.34f, -45.1f, 6.9f, z + 0.34f)
-            addBox(structure, 45.1f, 0.2f, z - 0.34f, 45.8f, 6.9f, z + 0.34f)
+            addBox(structure, -45.8f, 0.2f, z - 0.34f, -45.1f, supportTop, z + 0.34f)
+            addBox(structure, 45.1f, 0.2f, z - 0.34f, 45.8f, supportTop, z + 0.34f)
         }
         for (x in listOf(-30f, -15f, 0f, 15f, 30f)) {
-            addBox(structure, x - 0.34f, 0.2f, -59.6f, x + 0.34f, 6.9f, -58.9f)
-            addBox(structure, x - 0.34f, 0.2f, 58.9f, x + 0.34f, 6.9f, 59.6f)
+            addBox(structure, x - 0.34f, 0.2f, -59.6f, x + 0.34f, supportTop, -58.9f)
+            addBox(structure, x - 0.34f, 0.2f, 58.9f, x + 0.34f, supportTop, 59.6f)
         }
 
         // Bandeau supérieur continu au-dessus des sièges.
-        addBox(structure, -47.5f, 6.65f, -62f, -46.5f, 7.25f, 62f)
-        addBox(structure, 46.5f, 6.65f, -62f, 47.5f, 7.25f, 62f)
+        addBox(roof, -47.5f, fasciaBottom, -62f, -46.5f, fasciaTop, 62f)
+        addBox(roof, 46.5f, fasciaBottom, -62f, 47.5f, fasciaTop, 62f)
 
         // Barres lumineuses fixées sous le toit, tournées vers la pelouse.
         for (z in listOf(-50f, -30f, -10f, 10f, 30f, 50f)) {
-            addBox(floodlights, -43.8f, 7.12f, z - 0.72f, -41.0f, 7.22f, z + 0.72f)
-            addBox(floodlights, 41.0f, 7.12f, z - 0.72f, 43.8f, 7.22f, z + 0.72f)
+            addBox(floodlights, -43.8f, lightBottom, z - 0.72f, -41.0f, lightTop, z + 0.72f)
+            addBox(floodlights, 41.0f, lightBottom, z - 0.72f, 43.8f, lightTop, z + 0.72f)
         }
         for (x in listOf(-28f, -14f, 0f, 14f, 28f)) {
-            addBox(floodlights, x - 0.72f, 7.12f, -59.0f, x + 0.72f, 7.22f, -56.8f)
-            addBox(floodlights, x - 0.72f, 7.12f, 56.8f, x + 0.72f, 7.22f, 59.0f)
+            addBox(floodlights, x - 0.72f, lightBottom, -59.0f, x + 0.72f, lightTop, -56.8f)
+            addBox(floodlights, x - 0.72f, lightBottom, 56.8f, x + 0.72f, lightTop, 59.0f)
         }
 
         return StadiumGeometry(
             structure = structure.toArray(),
+            roof = roof.toArray(),
             blueSeats = blueSeats.toArray(),
             redSeats = redSeats.toArray(),
-            floodlights = floodlights.toArray()
+            floodlights = floodlights.toArray(),
+            advertisingBoards = advertisingBoards.toArray(),
+            goalFrames = goalFrames.toArray(),
+            cornerFlags = cornerFlags.toArray()
         )
     }
 

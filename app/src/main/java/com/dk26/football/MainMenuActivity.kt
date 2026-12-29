@@ -19,6 +19,7 @@ class MainMenuActivity : Activity() {
     private lateinit var progress: CareerProgress
     private lateinit var stats: TextView
     private lateinit var content: LinearLayout
+    private var menuScroll: ScrollView? = null
 
     private val backgroundColor = Color.rgb(6, 17, 15)
     private val panelColor = Color.rgb(17, 43, 34)
@@ -36,9 +37,10 @@ class MainMenuActivity : Activity() {
         progress = CareerProgress(this)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundResource(R.drawable.dk26_stadium_night)
+            background = loadSelectedStadiumBackground() ?: getDrawable(R.drawable.dk26_stadium_night)
             overScrollMode = View.OVER_SCROLL_NEVER
         }
+        menuScroll = scroll
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(16), dp(24), dp(24))
@@ -88,6 +90,14 @@ class MainMenuActivity : Activity() {
             Triple("TOURNOI", "Compétition hors ligne", MatchSetup.Mode.TOURNAMENT),
             Triple("ENTRAÎNEMENT", "Maîtrise les gestes", MatchSetup.Mode.TRAINING)
         )
+
+        addActionRow("STADES & AMBIANCES", "5 enceintes • couleurs de tribunes • éclairages personnalisés") {
+            showStadiumPicker()
+        }
+
+        addActionRow("QUALITÉ GRAPHIQUE", "Économique • Équilibré • Élevé") {
+            showGraphicsPicker()
+        }
 
         addSection("TON UNIVERS DK26")
         addActionRow("CHOISIR MON CLUB", "Sélectionner un club historique et son équipe de départ") {
@@ -172,6 +182,68 @@ class MainMenuActivity : Activity() {
                 }
             }
         }
+
+    private fun showGraphicsPicker() {
+        val qualities = GameVisualSettings.Quality.entries
+        val selected = GameVisualSettings.load(this)
+        val labels = qualities.map { "${it.label} — ${it.description}" }.toTypedArray()
+        val selectedIndex = qualities.indexOf(selected).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("QUALITÉ GRAPHIQUE")
+            .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
+                GameVisualSettings.save(this, qualities[which])
+                android.widget.Toast.makeText(
+                    this,
+                    "Profil ${qualities[which].label} enregistré pour le prochain match.",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("FERMER", null)
+            .show()
+    }
+
+    private fun loadSelectedStadiumBackground(): android.graphics.drawable.Drawable? {
+        val selectedId = getSharedPreferences("dk26_visual", MODE_PRIVATE)
+            .getString("stadium_theme", "classic") ?: "classic"
+        val asset = StadiumThemeCatalog.find(selectedId).backgroundAsset
+        return try {
+            val bitmap = assets.open(asset).use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream)
+            } ?: return null
+            android.graphics.drawable.BitmapDrawable(resources, bitmap).apply {
+                setGravity(Gravity.FILL)
+                isFilterBitmap = true
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun showStadiumPicker() {
+        val preferences = getSharedPreferences("dk26_visual", MODE_PRIVATE)
+        val themes = StadiumThemeCatalog.themes
+        val currentId = preferences.getString("stadium_theme", "classic") ?: "classic"
+        val selectedIndex = themes.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+        val labels = themes.map { "${it.name}  •  ${it.description}" }.toTypedArray()
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("CHOISIR TON STADE")
+            .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
+                val selected = themes[which]
+                preferences.edit().putString("stadium_theme", selected.id).apply()
+                menuScroll?.background = loadSelectedStadiumBackground()
+                    ?: getDrawable(R.drawable.dk26_stadium_night)
+                android.widget.Toast.makeText(
+                    this,
+                    "${selected.name} sera utilisé au prochain match.",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("FERMER", null)
+            .show()
+    }
 
     private fun showHomeClubPicker() {
         val clubs = DK26ClubCatalog.clubs.sortedBy { it.name }

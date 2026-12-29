@@ -39,6 +39,8 @@ class GameActivity : Activity(), GameCommandListener {
     private lateinit var clubProfile: ClubProfile
     private lateinit var audio: DK26AudioEngine
     private val handler = Handler(Looper.getMainLooper())
+    private val renderHandler = Handler(Looper.getMainLooper())
+    private var renderFrameIntervalMs = 22L
     private var seconds = 0L
     private var lastTick = 0L
     private var homeGoals = 0
@@ -46,6 +48,17 @@ class GameActivity : Activity(), GameCommandListener {
     private var pressing = false
     private var lastAimX = 0f
     private var resultRecorded = false
+    private var matchPaused = false
+
+    /** Programme les images à la cadence du profil graphique sans effacer les images sautées. */
+    private val renderPump = object : Runnable {
+        override fun run() {
+            if (!isFinishing && !resultRecorded && ::gameView.isInitialized) {
+                gameView.requestRender()
+                renderHandler.postDelayed(this, renderFrameIntervalMs)
+            }
+        }
+    }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -56,6 +69,7 @@ class GameActivity : Activity(), GameCommandListener {
                     .coerceAtMost(MATCH_DURATION_SECONDS)
             }
             lastTick = now
+            if (::renderer.isInitialized) renderer.setMatchMinute((seconds / 60L).toInt())
             clockText.text = String.format(
                 Locale.ROOT,
                 "MATCH %02d:%02d",
@@ -90,6 +104,12 @@ class GameActivity : Activity(), GameCommandListener {
 
         val root = FrameLayout(this)
         renderer = DK26Renderer()
+        val savedStadium = getSharedPreferences("dk26_visual", MODE_PRIVATE)
+            .getString("stadium_theme", "classic") ?: "classic"
+        renderer.setStadiumTheme(savedStadium)
+        val visualQuality = GameVisualSettings.load(this)
+        renderer.setGraphicsQuality(visualQuality.id)
+        renderFrameIntervalMs = visualQuality.frameIntervalMs
         val development = PlayerDevelopment(this)
         renderer.setDevelopmentBonuses(
             owned.associate { player ->
@@ -126,7 +146,7 @@ class GameActivity : Activity(), GameCommandListener {
             setEGLContextClientVersion(2)
             setEGLConfigChooser(8, 8, 8, 8, 16, 0)
             setRenderer(renderer)
-            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
             preserveEGLContextOnPause = true
         }
         root.addView(gameView, FrameLayout.LayoutParams(-1, -1))
@@ -228,6 +248,7 @@ class GameActivity : Activity(), GameCommandListener {
                 gameView.queueEvent { renderer.switchControlledPlayer() }
                 show("CHANGEMENT DE JOUEUR")
             }
+            GameCommand.PAUSE_MATCH -> pauseMatch()
             GameCommand.END_MATCH -> finishMatch()
         }
     }
@@ -275,10 +296,44 @@ class GameActivity : Activity(), GameCommandListener {
 
     private fun show(message: String) = updateScore(message)
 
+    private fun pauseMatch() {
+        if (resultRecorded || matchPaused || isFinishing) return
+        matchPaused = true
+        handler.removeCallbacks(tick)
+        lastTick = 0L
+        renderHandler.removeCallbacks(renderPump)
+        if (::gameView.isInitialized) gameView.onPause()
+        if (::audio.isInitialized) audio.pauseAmbient()
+
+        AlertDialog.Builder(this)
+            .setTitle("MATCH EN PAUSE")
+            .setMessage("Le chronomètre et la simulation sont arrêtés.")
+            .setCancelable(false)
+            .setPositiveButton("REPRENDRE") { _, _ -> resumeMatch() }
+            .setNegativeButton("ABANDONNER LE MATCH") { _, _ -> finishMatch() }
+            .show()
+    }
+
+    private fun resumeMatch() {
+        if (resultRecorded || !matchPaused) return
+        matchPaused = false
+        if (::gameView.isInitialized) {
+            gameView.onResume()
+            renderHandler.removeCallbacks(renderPump)
+            renderHandler.post(renderPump)
+        }
+        if (::audio.isInitialized) audio.startAmbient()
+        lastTick = SystemClock.elapsedRealtime()
+        handler.removeCallbacks(tick)
+        handler.post(tick)
+    }
+
     private fun finishMatch() {
         if (resultRecorded) { finish(); return }
         resultRecorded = true
+        matchPaused = false
         handler.removeCallbacks(tick)
+        renderHandler.removeCallbacks(renderPump)
         career.recordResult(homeGoals, awayGoals)
         val won = homeGoals > awayGoals
         val drew = homeGoals == awayGoals
@@ -309,22 +364,37 @@ class GameActivity : Activity(), GameCommandListener {
 
     override fun onResume() {
         super.onResume()
-        if (::gameView.isInitialized) gameView.onResume()
-        if (::audio.isInitialized && !resultRecorded) audio.startAmbient()
-        if (::clockText.isInitialized && !resultRecorded) {
+        if (::gameView.isInitialized && !matchPaused) {
+            gameView.onResume()
+            renderHandler.removeCallbacks(renderPump)
+            if (!resultRecorded) renderHandler.post(renderPump)
+        }
+        if (::audio.isInitialized && !resultRecorded && !matchPaused) audio.startAmbient()
+        if (::clockText.isInitialized && !resultRecorded && !matchPaused) {
             lastTick = SystemClock.elapsedRealtime(); handler.removeCallbacks(tick); handler.post(tick)
         }
     }
 
     override fun onPause() {
         handler.removeCallbacks(tick); lastTick = 0L
+        renderHandler.removeCallbacks(renderPump)
         if (::gameView.isInitialized) gameView.onPause()
         if (::audio.isInitialized) audio.pauseAmbient()
         super.onPause()
     }
 
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (resultRecorded) {
+            super.onBackPressed()
+        } else {
+            pauseMatch()
+        }
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(tick)
+        renderHandler.removeCallbacks(renderPump)
         if (::audio.isInitialized) audio.release()
         super.onDestroy()
     }

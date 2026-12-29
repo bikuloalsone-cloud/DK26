@@ -6,6 +6,7 @@
         <activity android:name=".ClubHubActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".GameActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".MainActivity" android:screenOrientation="landscape" android:exported="false" />
+        <activity android:name=".Player3DPreviewActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".TransferMarketActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".PackShopActivity" android:screenOrientation="landscape" android:exported="false" />
         <activity android:name=".PlayerDevelopmentActivity" android:screenOrientation="landscape" android:exported="false" />

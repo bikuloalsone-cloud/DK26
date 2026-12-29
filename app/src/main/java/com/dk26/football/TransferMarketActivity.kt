@@ -78,8 +78,19 @@ class TransferMarketActivity : Activity() {
                 cameraDistance = 8000f * resources.displayMetrics.density
             }
             val portraitPlayer = offer.toFootballPlayer()
+            val portrait = PlayerPortraitView(this, portraitPlayer.appearance, offer.id.hashCode()).apply {
+                contentDescription = "Portrait de ${offer.fullName}. Toucher pour afficher le joueur en 3D."
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    startActivity(
+                        android.content.Intent(this@TransferMarketActivity, Player3DPreviewActivity::class.java)
+                            .putExtra(Player3DPreviewActivity.EXTRA_PLAYER_ID, offer.id)
+                    )
+                }
+            }
             card.addView(
-                PlayerPortraitView(this, portraitPlayer.appearance, offer.id.hashCode()),
+                portrait,
                 LinearLayout.LayoutParams(dp(72), dp(88)).apply { rightMargin = dp(10) }
             )
             val detail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -88,6 +99,7 @@ class TransferMarketActivity : Activity() {
             detail.addView(text(offer.fullName, 18f, Color.WHITE))
             detail.addView(text("${offer.country} • ${offer.preferredFoot.name} • ${offer.price} pièces", 11f, Color.LTGRAY))
             detail.addView(text(offer.styles.joinToString(" • ") { it.name.replace('_', ' ') }, 10f, Color.rgb(200, 230, 255)))
+            detail.addView(text("TOUCHER LE PORTRAIT POUR VOIR LE MODÈLE 3D", 8f, Color.rgb(130, 225, 173)))
             card.addView(detail, LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(Button(this).apply {
                 text = if (recruited) "RECRUTÉ" else "RECRUTER"
