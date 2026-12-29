@@ -19,7 +19,7 @@ enum class GameCommand {
     SHOOT, SHOOT_POWER, SHOOT_PLACED, SHOOT_CURVE, SHOOT_VOLLEY,
     TACKLE_STANDING, TACKLE_SLIDE, SKILL_STEP_OVER, SKILL_ROULETTE, SKILL_ELASTICO, SKILL_RAINBOW,
     SKILL_BALL_ROLL, SKILL_HEEL_TO_HEEL, SKILL_DRAG_BACK, HEADER, PRESSING_ON, PRESSING_OFF,
-    PLAN_DEFENSIVE, PLAN_BALANCED, PLAN_ATTACKING, SWITCH_PLAYER, END_MATCH
+    PLAN_DEFENSIVE, PLAN_BALANCED, PLAN_ATTACKING, SWITCH_PLAYER, PAUSE_MATCH, END_MATCH
 }
 
 /** Contrôles tactiles originaux DK26. Les boutons restent indépendants du rendu OpenGL. */
@@ -66,11 +66,12 @@ class GameControlsOverlay(context: Context, listener: GameCommandListener) : Fra
         }
 
         // Contrôles essentiels toujours visibles au-dessus du joystick de tir.
-        addButtonRow(panel, 72,
+        addButtonRow(panel, 60,
             "PASSE" to GameCommand.PASS_SHORT,
             "TIR" to GameCommand.SHOOT,
             "TACLE" to GameCommand.TACKLE_STANDING,
-            "JOUEUR" to GameCommand.SWITCH_PLAYER
+            "JOUEUR" to GameCommand.SWITCH_PLAYER,
+            "PAUSE" to GameCommand.PAUSE_MATCH
         )
         val advancedToggle = Button(context).apply {
             text = "ACTIONS AVANCÉES  +"
