@@ -7,10 +7,15 @@ object GameVisualSettings {
     const val PREFS = "dk26_visual"
     const val GRAPHICS_QUALITY = "graphics_quality"
 
-    enum class Quality(val id: String, val label: String, val description: String) {
-        LOW("low", "ÉCONOMIQUE", "30 images/s • ombres allégées • priorité à l'autonomie"),
-        BALANCED("balanced", "ÉQUILIBRÉ", "45 images/s • rendu complet • équilibre performances"),
-        HIGH("high", "ÉLEVÉ", "rendu fluide • toutes les ombres • charge plus élevée");
+    enum class Quality(
+        val id: String,
+        val label: String,
+        val description: String,
+        val frameIntervalMs: Long
+    ) {
+        LOW("low", "ÉCONOMIQUE", "30 images/s • ombres allégées • priorité à l'autonomie", 33L),
+        BALANCED("balanced", "ÉQUILIBRÉ", "45 images/s • rendu complet • équilibre performances", 22L),
+        HIGH("high", "ÉLEVÉ", "rendu fluide • toutes les ombres • charge plus élevée", 16L);
 
         companion object {
             fun fromId(id: String?): Quality = entries.firstOrNull { it.id == id } ?: BALANCED
