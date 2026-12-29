@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -33,20 +34,65 @@ class GameControlsOverlay(context: Context, listener: GameCommandListener) : Fra
                 setStroke(dp(1), Color.argb(180, 110, 190, 135))
             }
         }
-        fun addRow(vararg entries: Pair<String, GameCommand>) {
+        val advancedPanel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+
+        fun addButtonRow(target: LinearLayout, buttonWidth: Int, vararg entries: Pair<String, GameCommand>) {
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
             entries.forEach { (label, command) ->
                 val button = Button(context).apply {
                     text = label; textSize = 9f; isAllCaps = false; setTextColor(Color.WHITE)
                     typeface = Typeface.DEFAULT_BOLD
-                    background = GradientDrawable().apply { setColor(Color.rgb(24, 91, 57)); cornerRadius = dp(8).toFloat() }
+                    background = GradientDrawable().apply {
+                        setColor(Color.rgb(24, 91, 57))
+                        cornerRadius = dp(8).toFloat()
+                        setStroke(dp(1), Color.rgb(91, 170, 119))
+                    }
                     setOnClickListener { listener.onGameCommand(command) }
                     setPadding(dp(2), 0, dp(2), 0)
+                    minHeight = dp(35)
                 }
-                row.addView(button, LinearLayout.LayoutParams(dp(74), dp(35)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                row.addView(button, LinearLayout.LayoutParams(dp(buttonWidth), dp(38)).apply {
+                    setMargins(dp(2), dp(2), dp(2), dp(2))
+                })
             }
-            panel.addView(row)
+            target.addView(row)
         }
+
+        fun addRow(vararg entries: Pair<String, GameCommand>) {
+            addButtonRow(advancedPanel, 74, *entries)
+        }
+
+        // Contrôles essentiels toujours visibles au-dessus du joystick de tir.
+        addButtonRow(panel, 72,
+            "PASSE" to GameCommand.PASS_SHORT,
+            "TIR" to GameCommand.SHOOT,
+            "TACLE" to GameCommand.TACKLE_STANDING,
+            "JOUEUR" to GameCommand.SWITCH_PLAYER
+        )
+        val advancedToggle = Button(context).apply {
+            text = "ACTIONS AVANCÉES  +"
+            textSize = 10f
+            isAllCaps = false
+            setTextColor(Color.rgb(242, 220, 157))
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(15, 54, 42))
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.rgb(172, 139, 67))
+            }
+            setOnClickListener {
+                val show = advancedPanel.visibility != View.VISIBLE
+                advancedPanel.visibility = if (show) View.VISIBLE else View.GONE
+                text = if (show) "MASQUER LES ACTIONS  −" else "ACTIONS AVANCÉES  +"
+            }
+        }
+        panel.addView(advancedToggle, LinearLayout.LayoutParams(-1, dp(34)).apply {
+            setMargins(dp(2), dp(3), dp(2), dp(3))
+        })
+        panel.addView(advancedPanel)
         addRow("PASSE" to GameCommand.PASS_SHORT, "PROFONDE" to GameCommand.PASS_THROUGH)
         addRow("LONGUE" to GameCommand.PASS_LONG, "CENTRE" to GameCommand.CROSS)
         addRow("TIR" to GameCommand.SHOOT, "PUISSANT" to GameCommand.SHOOT_POWER)
