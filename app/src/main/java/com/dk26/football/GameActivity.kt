@@ -94,6 +94,7 @@ class GameActivity : Activity(), GameCommandListener {
         val savedStadium = getSharedPreferences("dk26_visual", MODE_PRIVATE)
             .getString("stadium_theme", "classic") ?: "classic"
         renderer.setStadiumTheme(savedStadium)
+        renderer.setGraphicsQuality(GameVisualSettings.load(this).id)
         val development = PlayerDevelopment(this)
         renderer.setDevelopmentBonuses(
             owned.associate { player ->
