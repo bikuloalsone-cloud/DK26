@@ -89,6 +89,10 @@ class MainMenuActivity : Activity() {
             Triple("ENTRAÎNEMENT", "Maîtrise les gestes", MatchSetup.Mode.TRAINING)
         )
 
+        addActionRow("STADES & AMBIANCES", "5 enceintes • couleurs de tribunes • éclairages personnalisés") {
+            showStadiumPicker()
+        }
+
         addSection("TON UNIVERS DK26")
         addActionRow("CHOISIR MON CLUB", "Sélectionner un club historique et son équipe de départ") {
             showHomeClubPicker()
@@ -172,6 +176,29 @@ class MainMenuActivity : Activity() {
                 }
             }
         }
+
+    private fun showStadiumPicker() {
+        val preferences = getSharedPreferences("dk26_visual", MODE_PRIVATE)
+        val themes = StadiumThemeCatalog.themes
+        val currentId = preferences.getString("stadium_theme", "classic") ?: "classic"
+        val selectedIndex = themes.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+        val labels = themes.map { "${it.name}  •  ${it.description}" }.toTypedArray()
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("CHOISIR TON STADE")
+            .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
+                val selected = themes[which]
+                preferences.edit().putString("stadium_theme", selected.id).apply()
+                android.widget.Toast.makeText(
+                    this,
+                    "${selected.name} sera utilisé au prochain match.",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("FERMER", null)
+            .show()
+    }
 
     private fun showHomeClubPicker() {
         val clubs = DK26ClubCatalog.clubs.sortedBy { it.name }
