@@ -66,6 +66,10 @@ class Player3DPreviewActivity : Activity() {
             "${player.overallRating} GEN  •  POTENTIEL ${player.potential}  •  ${player.position.name.replace('_',' ')}",
             11f, Color.rgb(222, 196, 113)
         ))
+        identity.addView(label(
+            player.playStyles.take(3).joinToString("  •  ") { it.name.replace('_', ' ') }.ifBlank { "STYLE DE JEU À DÉCOUVRIR" },
+            9f, Color.rgb(171, 222, 190)
+        ))
         header.addView(identity, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(actionButton("FERMER") { finish() }, LinearLayout.LayoutParams(dp(100), dp(42)))
         root.addView(header, LinearLayout.LayoutParams(-1, dp(54)))
@@ -132,6 +136,22 @@ class Player3DPreviewActivity : Activity() {
         hiddenGrid.addView(statColumn("AÉRIEN", traits.aerialTiming), weightParams())
         hiddenGrid.addView(statColumn("CLUTCH", traits.clutch), weightParams())
         bottom.addView(hiddenGrid)
+
+        bottom.addView(label("ATTRIBUTS DE MATCH", 10f, Color.rgb(175, 211, 228)).apply {
+            setPadding(0, dp(5), 0, dp(2))
+        })
+        val matchStats = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val attributes = player.attributes
+        matchStats.addView(statColumn("VITESSE", attributes.sprintSpeed), weightParams())
+        matchStats.addView(statColumn("TIR", attributes.finishing), weightParams())
+        matchStats.addView(statColumn("PASSE", attributes.shortPassing), weightParams())
+        matchStats.addView(statColumn("DRIBBLE", attributes.dribbling), weightParams())
+        matchStats.addView(statColumn("DÉFENSE", attributes.defensiveAwareness), weightParams())
+        matchStats.addView(statColumn("ENDURANCE", attributes.stamina), weightParams())
+        bottom.addView(matchStats)
         root.addView(bottom, LinearLayout.LayoutParams(-1, -2))
 
         setContentView(root)
@@ -229,6 +249,16 @@ private class PlayerPreviewRenderer(private val player: FootballPlayer) : GLSurf
         matrixHandle = GLES20.glGetUniformLocation(program, "uMvp")
         colorHandle = GLES20.glGetUniformLocation(program, "uColor")
 
+        // Socle de présentation : plateau gazonné et anneau lumineux sous les crampons.
+        val podium = diskGeometry(1.45f, -0.045f, 72)
+        upload(podium).takeIf { it != 0 }?.let {
+            meshes.add(MeshBuffer(it, podium.size / 3, floatArrayOf(0.025f, 0.11f, 0.075f, 1f)))
+        }
+        val accentRing = ringGeometry(1.44f, 1.50f, -0.025f, 72)
+        upload(accentRing).takeIf { it != 0 }?.let {
+            meshes.add(MeshBuffer(it, accentRing.size / 3, floatArrayOf(0.38f, 0.72f, 0.46f, 1f)))
+        }
+
         val shirt = kitColour(player.id)
         val shorts = floatArrayOf(0.055f, 0.075f, 0.095f, 1f)
         val socks = floatArrayOf(0.91f, 0.93f, 0.90f, 1f)
@@ -321,6 +351,41 @@ private class PlayerPreviewRenderer(private val player: FootballPlayer) : GLSurf
             return 0
         }
         return linked
+    }
+
+    private fun diskGeometry(radius: Float, y: Float, segments: Int): FloatArray {
+        val out = ArrayList<Float>(segments * 9)
+        for (i in 0 until segments) {
+            val a1 = 2.0 * Math.PI * i / segments
+            val a2 = 2.0 * Math.PI * (i + 1) / segments
+            out.addAll(listOf(
+                0f, y, 0f,
+                (kotlin.math.cos(a1) * radius).toFloat(), y, (kotlin.math.sin(a1) * radius).toFloat(),
+                (kotlin.math.cos(a2) * radius).toFloat(), y, (kotlin.math.sin(a2) * radius).toFloat()
+            ))
+        }
+        return out.toFloatArray()
+    }
+
+    private fun ringGeometry(outer: Float, inner: Float, y: Float, segments: Int): FloatArray {
+        val out = ArrayList<Float>(segments * 18)
+        for (i in 0 until segments) {
+            val a1 = 2.0 * Math.PI * i / segments
+            val a2 = 2.0 * Math.PI * (i + 1) / segments
+            val ox1 = (kotlin.math.cos(a1) * outer).toFloat()
+            val oz1 = (kotlin.math.sin(a1) * outer).toFloat()
+            val ox2 = (kotlin.math.cos(a2) * outer).toFloat()
+            val oz2 = (kotlin.math.sin(a2) * outer).toFloat()
+            val ix1 = (kotlin.math.cos(a1) * inner).toFloat()
+            val iz1 = (kotlin.math.sin(a1) * inner).toFloat()
+            val ix2 = (kotlin.math.cos(a2) * inner).toFloat()
+            val iz2 = (kotlin.math.sin(a2) * inner).toFloat()
+            out.addAll(listOf(
+                ix1,y,iz1, ox1,y,oz1, ox2,y,oz2,
+                ix1,y,iz1, ox2,y,oz2, ix2,y,iz2
+            ))
+        }
+        return out.toFloatArray()
     }
 
     private fun kitColour(seed: String): FloatArray {
