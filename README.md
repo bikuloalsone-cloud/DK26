@@ -10,7 +10,7 @@ Cette branche comprend :
 - **Stades** : cinq identités DK26 — Classic, Royal Night, Africa Arena, Neon City et Sunset Bowl — avec tribunes, hauteurs de toiture, sièges, panneaux LED, buts 3D, filets, projecteurs et drapeaux de corner.
 - **Joueurs 3D** : morphologies et visages générés à partir des profils individuels ; écran d'aperçu 3D rotatif accessible en touchant un portrait du marché.
 - **Compétences** : profils personnalisés des légendes, PlayStyles, premier contrôle, vision, sang-froid, lecture défensive, timing aérien, anticipation du gardien et avantage mesuré en fin de match.
-- **Commandes** : joystick, passe, tir, tacle et changement de joueur toujours visibles ; tirs spéciaux, gestes et tactiques dans le panneau avancé.
+- **Commandes** : joystick, passe, tir, tacle et changement de joueur toujours visibles ; tirs spéciaux, gestes et tactiques dans le panneau avancé ; pause/reprise et touche Retour sécurisée.
 - **Gestion** : carrière, tournois hors ligne, marché, collection, boutique virtuelle, développement et gestion du club.
 - **Graphismes** : trois profils mémorisés — économique (30 i/s ciblées et ombres allégées), équilibré (45 i/s ciblées) et élevé (sans limite logicielle supplémentaire).
 - **Interface** : écrans paysage plein écran, menus tactiles, sauvegarde locale, ambiance de stade et effets de match.
