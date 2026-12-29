@@ -56,6 +56,7 @@ class GameActivity : Activity(), GameCommandListener {
                     .coerceAtMost(MATCH_DURATION_SECONDS)
             }
             lastTick = now
+            if (::renderer.isInitialized) renderer.setMatchMinute((seconds / 60L).toInt())
             clockText.text = String.format(
                 Locale.ROOT,
                 "MATCH %02d:%02d",
