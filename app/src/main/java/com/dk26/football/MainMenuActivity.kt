@@ -95,6 +95,10 @@ class MainMenuActivity : Activity() {
             showStadiumPicker()
         }
 
+        addActionRow("QUALITÉ GRAPHIQUE", "Économique • Équilibré • Élevé") {
+            showGraphicsPicker()
+        }
+
         addSection("TON UNIVERS DK26")
         addActionRow("CHOISIR MON CLUB", "Sélectionner un club historique et son équipe de départ") {
             showHomeClubPicker()
@@ -178,6 +182,26 @@ class MainMenuActivity : Activity() {
                 }
             }
         }
+
+    private fun showGraphicsPicker() {
+        val qualities = GameVisualSettings.Quality.entries
+        val selected = GameVisualSettings.load(this)
+        val labels = qualities.map { "${it.label} — ${it.description}" }.toTypedArray()
+        val selectedIndex = qualities.indexOf(selected).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("QUALITÉ GRAPHIQUE")
+            .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
+                GameVisualSettings.save(this, qualities[which])
+                android.widget.Toast.makeText(
+                    this,
+                    "Profil ${qualities[which].label} enregistré pour le prochain match.",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("FERMER", null)
+            .show()
+    }
 
     private fun loadSelectedStadiumBackground(): android.graphics.drawable.Drawable? {
         val selectedId = getSharedPreferences("dk26_visual", MODE_PRIVATE)
