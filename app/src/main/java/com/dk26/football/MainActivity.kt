@@ -317,6 +317,22 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         floatArrayOf(0.96f, 0.97f, 0.92f, 1f)
 
     @Volatile private var activeStadiumThemeId = "classic"
+    @Volatile private var graphicsQuality = "balanced"
+    @Volatile private var minimumFrameIntervalNanos = 22_222_222L
+
+    /** Choisit un profil d'images/s et le niveau d'ombres pour ce téléphone. */
+    fun setGraphicsQuality(qualityId: String) {
+        graphicsQuality = when (qualityId.lowercase()) {
+            "low" -> "low"
+            "high" -> "high"
+            else -> "balanced"
+        }
+        minimumFrameIntervalNanos = when (graphicsQuality) {
+            "low" -> 33_333_333L
+            "balanced" -> 22_222_222L
+            else -> 0L
+        }
+    }
     private val stadiumColor = floatArrayOf(0.12f, 0.15f, 0.18f, 1f)
     private val blueSeatColor = floatArrayOf(0.035f, 0.18f, 0.55f, 1f)
     private val redSeatColor = floatArrayOf(0.62f, 0.055f, 0.045f, 1f)
@@ -857,6 +873,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         if (program == 0) return
 
         val now = System.nanoTime()
+        val frameInterval = minimumFrameIntervalNanos
+        if (frameInterval > 0L && lastFrameNanos != 0L && now - lastFrameNanos < frameInterval) return
 
         val deltaSeconds = if (lastFrameNanos == 0L) {
             0.016f
@@ -941,6 +959,8 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
             cornerFlagColor
         )
 
+        // Les ombres coûtent plus cher sur les appareils modestes : profil économique = désactivées.
+        if (graphicsQuality != "low") {
         // Ombres transparentes pour ancrer les joueurs et le ballon dans le terrain.
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
@@ -964,6 +984,7 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
 
+        }
         for (batch in playerBatches) {
             drawStaticBuffer(
                 batch.bufferId,
