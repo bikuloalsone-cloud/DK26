@@ -19,6 +19,7 @@ class MainMenuActivity : Activity() {
     private lateinit var progress: CareerProgress
     private lateinit var stats: TextView
     private lateinit var content: LinearLayout
+    private var menuScroll: ScrollView? = null
 
     private val backgroundColor = Color.rgb(6, 17, 15)
     private val panelColor = Color.rgb(17, 43, 34)
@@ -36,9 +37,10 @@ class MainMenuActivity : Activity() {
         progress = CareerProgress(this)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundResource(R.drawable.dk26_stadium_night)
+            background = loadSelectedStadiumBackground() ?: getDrawable(R.drawable.dk26_stadium_night)
             overScrollMode = View.OVER_SCROLL_NEVER
         }
+        menuScroll = scroll
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(16), dp(24), dp(24))
@@ -177,6 +179,23 @@ class MainMenuActivity : Activity() {
             }
         }
 
+    private fun loadSelectedStadiumBackground(): android.graphics.drawable.Drawable? {
+        val selectedId = getSharedPreferences("dk26_visual", MODE_PRIVATE)
+            .getString("stadium_theme", "classic") ?: "classic"
+        val asset = StadiumThemeCatalog.find(selectedId).backgroundAsset
+        return try {
+            val bitmap = assets.open(asset).use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream)
+            } ?: return null
+            android.graphics.drawable.BitmapDrawable(resources, bitmap).apply {
+                setGravity(Gravity.FILL)
+                isFilterBitmap = true
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun showStadiumPicker() {
         val preferences = getSharedPreferences("dk26_visual", MODE_PRIVATE)
         val themes = StadiumThemeCatalog.themes
@@ -189,6 +208,8 @@ class MainMenuActivity : Activity() {
             .setSingleChoiceItems(labels, selectedIndex) { dialog, which ->
                 val selected = themes[which]
                 preferences.edit().putString("stadium_theme", selected.id).apply()
+                menuScroll?.background = loadSelectedStadiumBackground()
+                    ?: getDrawable(R.drawable.dk26_stadium_night)
                 android.widget.Toast.makeText(
                     this,
                     "${selected.name} sera utilisé au prochain match.",
