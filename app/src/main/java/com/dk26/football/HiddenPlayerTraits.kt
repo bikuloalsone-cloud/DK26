@@ -97,7 +97,7 @@ data class HiddenPlayerTraits(
         fun lateMatchMultiplier(playerId: String, minute: Int): Float {
             if (minute < 75) return 1f
             val trait = forPlayer(playerId).clutch
-            return (0.94f + trait * 0.0006f).coerceIn(0.98f, 1.02f)
+            return (1f + (trait - 80) * 0.00025f).coerceIn(0.98f, 1.02f)
         }
     }
 }
