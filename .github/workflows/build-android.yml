@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest validation for this branch / pull request.
+concurrency:
+  group: dk26-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Compile DK26 debug APK
