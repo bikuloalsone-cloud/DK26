@@ -39,6 +39,8 @@ class GameActivity : Activity(), GameCommandListener {
     private lateinit var clubProfile: ClubProfile
     private lateinit var audio: DK26AudioEngine
     private val handler = Handler(Looper.getMainLooper())
+    private val renderHandler = Handler(Looper.getMainLooper())
+    private var renderFrameIntervalMs = 22L
     private var seconds = 0L
     private var lastTick = 0L
     private var homeGoals = 0
@@ -46,6 +48,16 @@ class GameActivity : Activity(), GameCommandListener {
     private var pressing = false
     private var lastAimX = 0f
     private var resultRecorded = false
+
+    /** Programme les images à la cadence du profil graphique sans effacer les images sautées. */
+    private val renderPump = object : Runnable {
+        override fun run() {
+            if (!isFinishing && !resultRecorded && ::gameView.isInitialized) {
+                gameView.requestRender()
+                renderHandler.postDelayed(this, renderFrameIntervalMs)
+            }
+        }
+    }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -94,7 +106,9 @@ class GameActivity : Activity(), GameCommandListener {
         val savedStadium = getSharedPreferences("dk26_visual", MODE_PRIVATE)
             .getString("stadium_theme", "classic") ?: "classic"
         renderer.setStadiumTheme(savedStadium)
-        renderer.setGraphicsQuality(GameVisualSettings.load(this).id)
+        val visualQuality = GameVisualSettings.load(this)
+        renderer.setGraphicsQuality(visualQuality.id)
+        renderFrameIntervalMs = visualQuality.frameIntervalMs
         val development = PlayerDevelopment(this)
         renderer.setDevelopmentBonuses(
             owned.associate { player ->
@@ -131,7 +145,7 @@ class GameActivity : Activity(), GameCommandListener {
             setEGLContextClientVersion(2)
             setEGLConfigChooser(8, 8, 8, 8, 16, 0)
             setRenderer(renderer)
-            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
             preserveEGLContextOnPause = true
         }
         root.addView(gameView, FrameLayout.LayoutParams(-1, -1))
@@ -284,6 +298,7 @@ class GameActivity : Activity(), GameCommandListener {
         if (resultRecorded) { finish(); return }
         resultRecorded = true
         handler.removeCallbacks(tick)
+        renderHandler.removeCallbacks(renderPump)
         career.recordResult(homeGoals, awayGoals)
         val won = homeGoals > awayGoals
         val drew = homeGoals == awayGoals
@@ -314,7 +329,11 @@ class GameActivity : Activity(), GameCommandListener {
 
     override fun onResume() {
         super.onResume()
-        if (::gameView.isInitialized) gameView.onResume()
+        if (::gameView.isInitialized) {
+            gameView.onResume()
+            renderHandler.removeCallbacks(renderPump)
+            if (!resultRecorded) renderHandler.post(renderPump)
+        }
         if (::audio.isInitialized && !resultRecorded) audio.startAmbient()
         if (::clockText.isInitialized && !resultRecorded) {
             lastTick = SystemClock.elapsedRealtime(); handler.removeCallbacks(tick); handler.post(tick)
@@ -323,6 +342,7 @@ class GameActivity : Activity(), GameCommandListener {
 
     override fun onPause() {
         handler.removeCallbacks(tick); lastTick = 0L
+        renderHandler.removeCallbacks(renderPump)
         if (::gameView.isInitialized) gameView.onPause()
         if (::audio.isInitialized) audio.pauseAmbient()
         super.onPause()
@@ -330,6 +350,7 @@ class GameActivity : Activity(), GameCommandListener {
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
+        renderHandler.removeCallbacks(renderPump)
         if (::audio.isInitialized) audio.release()
         super.onDestroy()
     }
