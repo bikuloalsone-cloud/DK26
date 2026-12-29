@@ -259,6 +259,12 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private var controlledVelocityX = 0f
     private var controlledVelocityZ = 0f
     @Volatile private var movementMultiplier = 1f
+    @Volatile private var matchMinute = 0
+
+    /** Synchronise la minute du match pour les qualités mentales de fin de rencontre. */
+    fun setMatchMinute(minute: Int) {
+        matchMinute = minute.coerceIn(0, 90)
+    }
     @Volatile private var tacticalIntent = 0f
     @Volatile private var pressingActive = false
     @Volatile var onGoal: ((BallEvent) -> Unit)? = null
@@ -666,14 +672,19 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
     private fun controlledSkillEffect(action: SkillAction): SkillEffect? {
         val player = controlledPlayer?.player ?: return null
         val base = PlayerSkills.getEffect(PlayerSkills.createProfile(player), action)
+        val clutch = HiddenPlayerTraits.lateMatchMultiplier(player.id, matchMinute)
+        val composed = base.copy(
+            powerMultiplier = base.powerMultiplier * clutch,
+            accuracyMultiplier = base.accuracyMultiplier * clutch
+        )
         val levelBonus = developmentBonuses[player.id]?.get(action) ?: 0
-        if (levelBonus <= 0) return base
+        if (levelBonus <= 0) return composed
         val trainedMultiplier = 1f + levelBonus.coerceIn(0, 20) / 100f
-        return base.copy(
-            powerMultiplier = (base.powerMultiplier * trainedMultiplier).coerceAtMost(1.50f),
-            accuracyMultiplier = (base.accuracyMultiplier * trainedMultiplier).coerceAtMost(1.50f),
-            speedMultiplier = (base.speedMultiplier * trainedMultiplier).coerceAtMost(1.50f),
-            controlMultiplier = (base.controlMultiplier * trainedMultiplier).coerceAtMost(1.50f)
+        return composed.copy(
+            powerMultiplier = (composed.powerMultiplier * trainedMultiplier).coerceAtMost(1.50f),
+            accuracyMultiplier = (composed.accuracyMultiplier * trainedMultiplier).coerceAtMost(1.50f),
+            speedMultiplier = (composed.speedMultiplier * trainedMultiplier).coerceAtMost(1.50f),
+            controlMultiplier = (composed.controlMultiplier * trainedMultiplier).coerceAtMost(1.50f)
         )
     }
 
