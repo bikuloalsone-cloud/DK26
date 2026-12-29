@@ -872,16 +872,17 @@ internal class DK26Renderer : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
 
+        val now = System.nanoTime()
+        val frameInterval = minimumFrameIntervalNanos
+        // Skip before clearing the buffer, otherwise a throttled frame could flash black.
+        if (frameInterval > 0L && lastFrameNanos != 0L && now - lastFrameNanos < frameInterval) return
+
         GLES20.glClear(
             GLES20.GL_COLOR_BUFFER_BIT or
                 GLES20.GL_DEPTH_BUFFER_BIT
         )
 
         if (program == 0) return
-
-        val now = System.nanoTime()
-        val frameInterval = minimumFrameIntervalNanos
-        if (frameInterval > 0L && lastFrameNanos != 0L && now - lastFrameNanos < frameInterval) return
 
         val deltaSeconds = if (lastFrameNanos == 0L) {
             0.016f
