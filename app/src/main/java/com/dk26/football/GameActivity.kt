@@ -48,6 +48,7 @@ class GameActivity : Activity(), GameCommandListener {
     private var pressing = false
     private var lastAimX = 0f
     private var resultRecorded = false
+    private var matchPaused = false
 
     /** Programme les images à la cadence du profil graphique sans effacer les images sautées. */
     private val renderPump = object : Runnable {
@@ -247,6 +248,7 @@ class GameActivity : Activity(), GameCommandListener {
                 gameView.queueEvent { renderer.switchControlledPlayer() }
                 show("CHANGEMENT DE JOUEUR")
             }
+            GameCommand.PAUSE_MATCH -> pauseMatch()
             GameCommand.END_MATCH -> finishMatch()
         }
     }
@@ -294,9 +296,42 @@ class GameActivity : Activity(), GameCommandListener {
 
     private fun show(message: String) = updateScore(message)
 
+    private fun pauseMatch() {
+        if (resultRecorded || matchPaused || isFinishing) return
+        matchPaused = true
+        handler.removeCallbacks(tick)
+        lastTick = 0L
+        renderHandler.removeCallbacks(renderPump)
+        if (::gameView.isInitialized) gameView.onPause()
+        if (::audio.isInitialized) audio.pauseAmbient()
+
+        AlertDialog.Builder(this)
+            .setTitle("MATCH EN PAUSE")
+            .setMessage("Le chronomètre et la simulation sont arrêtés.")
+            .setCancelable(false)
+            .setPositiveButton("REPRENDRE") { _, _ -> resumeMatch() }
+            .setNegativeButton("ABANDONNER LE MATCH") { _, _ -> finishMatch() }
+            .show()
+    }
+
+    private fun resumeMatch() {
+        if (resultRecorded || !matchPaused) return
+        matchPaused = false
+        if (::gameView.isInitialized) {
+            gameView.onResume()
+            renderHandler.removeCallbacks(renderPump)
+            renderHandler.post(renderPump)
+        }
+        if (::audio.isInitialized) audio.startAmbient()
+        lastTick = SystemClock.elapsedRealtime()
+        handler.removeCallbacks(tick)
+        handler.post(tick)
+    }
+
     private fun finishMatch() {
         if (resultRecorded) { finish(); return }
         resultRecorded = true
+        matchPaused = false
         handler.removeCallbacks(tick)
         renderHandler.removeCallbacks(renderPump)
         career.recordResult(homeGoals, awayGoals)
@@ -329,13 +364,13 @@ class GameActivity : Activity(), GameCommandListener {
 
     override fun onResume() {
         super.onResume()
-        if (::gameView.isInitialized) {
+        if (::gameView.isInitialized && !matchPaused) {
             gameView.onResume()
             renderHandler.removeCallbacks(renderPump)
             if (!resultRecorded) renderHandler.post(renderPump)
         }
-        if (::audio.isInitialized && !resultRecorded) audio.startAmbient()
-        if (::clockText.isInitialized && !resultRecorded) {
+        if (::audio.isInitialized && !resultRecorded && !matchPaused) audio.startAmbient()
+        if (::clockText.isInitialized && !resultRecorded && !matchPaused) {
             lastTick = SystemClock.elapsedRealtime(); handler.removeCallbacks(tick); handler.post(tick)
         }
     }
